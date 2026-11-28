@@ -1,0 +1,558 @@
+import type React from 'react'
+import { getBlobUrl } from './blobs'
+import { filesToItems, importItems } from './importer'
+import { addColumn, clearDone, moveCard, openCard } from './kanban'
+import {
+  askText,
+  begin,
+  closeMenu,
+  commit,
+  createBookmark,
+  createChecklist,
+  createFolder,
+  createFrame,
+  createKanban,
+  createLink,
+  createNote,
+  createText,
+  deleteLink,
+  deleteNodes,
+  end,
+  frameAround,
+  freeSpot,
+  moveIntoFolder,
+  moveToCanvas,
+  openMenu,
+  patch,
+  reverseLink,
+  select,
+  setNodeProps,
+  showToast,
+  toggleExpanded,
+  updateNodes,
+  useBoard,
+  type MenuItem,
+} from './store'
+import type { BoardNode, FrameNode } from './types'
+import {
+  BOOKMARK_W,
+  BOXABLE,
+  CHECKLIST_W,
+  ICON_H,
+  ICON_W,
+  NOTE_W,
+  bodyRect,
+  canMoveInto,
+  maxZ,
+  normalizeUrl,
+  rectContainsPoint,
+  rootAncestor,
+  screenToWorld,
+  topLevelOnly,
+} from './utils'
+
+const get = useBoard.getState
+const set = useBoard.setState
+
+type PointerStart = { clientX: number; clientY: number; pointerId: number }
+
+/** Suit le pointeur jusqu'au relâchement (avec un petit seuil avant de commencer). */
+export function trackPointer(
+  start: PointerStart,
+  h: {
+    threshold?: number
+    onStart?: (ev: PointerEvent) => void
+    onMove?: (ev: PointerEvent, dx: number, dy: number) => void
+    onEnd?: (ev: PointerEvent, started: boolean) => void
+  },
+) {
+  const threshold = h.threshold ?? 3
+  let started = false
+  const move = (ev: PointerEvent) => {
+    if (ev.pointerId !== start.pointerId) return
+    const dx = ev.clientX - start.clientX
+    const dy = ev.clientY - start.clientY
+    if (!started) {
+      if (Math.hypot(dx, dy) < threshold) return
+      started = true
+      h.onStart?.(ev)
+    }
+    h.onMove?.(ev, dx, dy)
+  }
+  const up = (ev: PointerEvent) => {
+    if (ev.pointerId !== start.pointerId) return
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', up)
+    window.removeEventListener('pointercancel', up)
+    h.onEnd?.(ev, started)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', up)
+  window.addEventListener('pointercancel', up)
+}
+
+// ---------- Cible de dépôt sous le pointeur ----------
+
+export type DropHit = { folder: string } | 'canvas' | null
+
+export function hitTest(x: number, y: number, moving: string[], excludeRoots: string[] = []): DropHit {
+  const { nodes } = get().data
+  for (const el of document.elementsFromPoint(x, y)) {
+    const rootEl = el.closest<HTMLElement>('[data-root-id]')
+    if (rootEl && excludeRoots.includes(rootEl.dataset.rootId!)) continue
+    if (el.closest('.ui-layer')) return null
+    const target = el.closest<HTMLElement>('[data-drop-folder]')
+    if (target) {
+      const fid = target.dataset.dropFolder!
+      // moving vide = fichiers venant du Finder : n'importe quel dossier convient
+      const ok = moving.length === 0 ? nodes[fid]?.kind === 'folder' : canMoveInto(nodes, moving, fid)
+      return ok ? { folder: fid } : null
+    }
+    if (rootEl || el.classList.contains('canvas')) return 'canvas'
+  }
+  return null
+}
+
+function nodeUnder(x: number, y: number, exclude: string): string | null {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('.ui-layer')) return null
+    const rootEl = el.closest<HTMLElement>('[data-root-id]')
+    const id = rootEl?.dataset.rootId
+    if (id && id !== exclude && get().data.nodes[id]?.kind !== 'frame') return id
+  }
+  return null
+}
+
+function nextSelection(id: string, additive: boolean) {
+  const sel = get().selection
+  const wasSelected = sel.includes(id)
+  let next = sel
+  if (additive) next = wasSelected ? sel.filter((x) => x !== id) : [...sel, id]
+  else if (!wasSelected) next = [id]
+  return { next, wasSelected }
+}
+
+/** Éléments posés dans une zone (leur centre est à l'intérieur). */
+function insideFrames(frameIds: string[], exclude: Set<string>): string[] {
+  const { data, sizes } = get()
+  const out: string[] = []
+  for (const fid of frameIds) {
+    const f = data.nodes[fid] as FrameNode
+    const fr = { x: f.x, y: f.y, w: f.w, h: f.h }
+    for (const id in data.nodes) {
+      const n = data.nodes[id]
+      if (n.parentId !== null || exclude.has(id) || id === fid) continue
+      const r = bodyRect(n, sizes)
+      if (n.kind === 'frame' && !(r.x >= fr.x && r.y >= fr.y && r.x + r.w <= fr.x + fr.w && r.y + r.h <= fr.y + fr.h)) continue
+      if (rectContainsPoint(fr, r.x + r.w / 2, r.y + r.h / 2)) out.push(id)
+    }
+  }
+  return out
+}
+
+// ---------- Glisser un élément du tableau ----------
+
+export function onNodePointerDown(e: React.PointerEvent, id: string) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  closeMenu()
+  const additive = e.shiftKey || e.metaKey
+  const { next, wasSelected } = nextSelection(id, additive)
+  set({ selection: next, selectedLink: null })
+  if (additive && wasSelected) return
+
+  const { nodes } = get().data
+  const selected = next.filter((x) => nodes[x]?.parentId === null)
+  const frames = selected.filter((x) => nodes[x].kind === 'frame')
+  const moving = Array.from(new Set([...selected, ...insideFrames(frames, new Set(selected))]))
+  const droppable = selected.filter((x) => nodes[x].kind !== 'frame')
+  const origins = new Map(moving.map((x) => [x, { x: nodes[x].x, y: nodes[x].y }]))
+
+  trackPointer(e, {
+    onStart() {
+      begin()
+      patch((d) => {
+        let z = maxZ(d)
+        return updateNodes(d, selected, (n) => ({ ...n, z: ++z }))
+      })
+      set({ draggingIds: moving })
+    },
+    onMove(ev, dx, dy) {
+      const zoom = get().viewport.zoom
+      patch((d) =>
+        updateNodes(d, moving, (n) => {
+          const o = origins.get(n.id)!
+          return { ...n, x: Math.round(o.x + dx / zoom), y: Math.round(o.y + dy / zoom) }
+        }),
+      )
+      const hit = frames.length ? null : hitTest(ev.clientX, ev.clientY, droppable, moving)
+      const dropTarget = hit && hit !== 'canvas' ? hit.folder : null
+      if (get().dropTarget !== dropTarget) set({ dropTarget })
+    },
+    onEnd(_ev, started) {
+      if (!started) {
+        if (!additive && wasSelected && next.length > 1) select([id])
+        return
+      }
+      const target = get().dropTarget
+      if (target) patch((d) => moveIntoFolder(d, droppable, target))
+      end()
+      set({ draggingIds: [], dropTarget: null })
+      if (target) set({ selection: [] })
+    },
+  })
+}
+
+/** Poignée de redimensionnement d'une zone. */
+export function onFrameResizeDown(e: React.PointerEvent, id: string) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  e.preventDefault()
+  const n = get().data.nodes[id]
+  if (n?.kind !== 'frame') return
+  const start = { w: n.w, h: n.h }
+  trackPointer(e, {
+    threshold: 1,
+    onStart: begin,
+    onMove(_ev, dx, dy) {
+      const z = get().viewport.zoom
+      patch((d) =>
+        updateNodes(d, [id], (x) => ({
+          ...x,
+          w: Math.max(220, Math.round(start.w + dx / z)),
+          h: Math.max(140, Math.round(start.h + dy / z)),
+        })),
+      )
+    },
+    onEnd: (_ev, started) => started && end(),
+  })
+}
+
+// ---------- Glisser une rangée (contenu d'un dossier) ----------
+
+export function onRowPointerDown(e: React.PointerEvent, id: string) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  closeMenu()
+  const additive = e.shiftKey || e.metaKey
+  const { next, wasSelected } = nextSelection(id, additive)
+  set({ selection: next, selectedLink: null })
+  if (additive && wasSelected) return
+
+  const { nodes } = get().data
+  const moving = topLevelOnly(nodes, next.filter((x) => nodes[x] && BOXABLE.has(nodes[x].kind)))
+  const rootsMoving = moving.filter((x) => nodes[x].parentId === null)
+
+  trackPointer(e, {
+    onStart(ev) {
+      set({ rowDrag: { ids: moving, x: ev.clientX, y: ev.clientY } })
+    },
+    onMove(ev) {
+      const hit = hitTest(ev.clientX, ev.clientY, moving, rootsMoving)
+      const dropTarget = hit && hit !== 'canvas' ? hit.folder : null
+      set({ rowDrag: { ids: moving, x: ev.clientX, y: ev.clientY }, dropTarget })
+    },
+    onEnd(ev, started) {
+      if (!started) {
+        if (!additive && wasSelected && next.length > 1) select([id])
+        return
+      }
+      set({ rowDrag: null, dropTarget: null })
+      const hit = hitTest(ev.clientX, ev.clientY, moving, rootsMoving)
+      if (hit === 'canvas') {
+        const w = screenToWorld(get().viewport, ev.clientX, ev.clientY)
+        commit((d) => moveToCanvas(d, moving, { x: w.x - ICON_W / 2, y: w.y - ICON_H / 2 }))
+      } else if (hit) {
+        commit((d) => moveIntoFolder(d, moving, hit.folder))
+      }
+    },
+  })
+}
+
+// ---------- Glisser une carte de Kanban ----------
+
+function cardDropAt(x: number, y: number, cardId: string) {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('.ui-layer')) return null
+    const col = el.closest<HTMLElement>('[data-kcol]')
+    if (!col) continue
+    const cards = [...col.querySelectorAll<HTMLElement>('[data-kcard]')].filter((c) => c.dataset.kcard !== cardId)
+    let index = cards.length
+    for (let i = 0; i < cards.length; i++) {
+      const r = cards[i].getBoundingClientRect()
+      if (y < r.top + r.height / 2) {
+        index = i
+        break
+      }
+    }
+    return { kanbanId: col.dataset.kanban!, colId: col.dataset.kcol!, index }
+  }
+  return null
+}
+
+export function onCardPointerDown(e: React.PointerEvent, kanbanId: string, cardId: string) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  closeMenu()
+  trackPointer(e, {
+    onStart(ev) {
+      set({ cardDrag: { kanbanId, cardId, x: ev.clientX, y: ev.clientY } })
+    },
+    onMove(ev) {
+      set({ cardDrag: { kanbanId, cardId, x: ev.clientX, y: ev.clientY }, cardDrop: cardDropAt(ev.clientX, ev.clientY, cardId) })
+    },
+    onEnd(_ev, started) {
+      if (!started) return openCard(kanbanId, cardId)
+      const drop = get().cardDrop
+      set({ cardDrag: null, cardDrop: null })
+      if (drop) moveCard(kanbanId, cardId, drop.kanbanId, drop.colId, drop.index)
+    },
+  })
+}
+
+// ---------- Créer un lien ----------
+
+export function onLinkHandleDown(e: React.PointerEvent, from: string) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  e.preventDefault()
+  closeMenu()
+  trackPointer(e, {
+    threshold: 2,
+    onMove(ev) {
+      const w = screenToWorld(get().viewport, ev.clientX, ev.clientY)
+      set({ linkDraft: { from, x: w.x, y: w.y, target: nodeUnder(ev.clientX, ev.clientY, from) } })
+    },
+    onEnd() {
+      const draft = get().linkDraft
+      set({ linkDraft: null })
+      if (draft?.target) createLink(from, draft.target)
+    },
+  })
+}
+
+// ---------- Actions diverses ----------
+
+export function openUrl(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+export function openItem(id: string) {
+  const n = get().data.nodes[id]
+  if (!n) return
+  if (n.kind === 'folder') toggleExpanded(id)
+  else if (n.kind === 'bookmark') openUrl(n.url)
+  else if (n.kind === 'file' || n.kind === 'note') set({ previewId: id })
+  else if (n.kind !== 'kanban') set({ editingId: id })
+}
+
+/** Renommer (ou modifier une note). Une note rangée dans un dossier s'édite dans l'aperçu. */
+export function startEditing(id: string) {
+  const n = get().data.nodes[id]
+  if (!n) return
+  if (n.kind === 'note' && n.parentId) set({ previewId: id })
+  else set({ editingId: id })
+}
+
+export async function downloadNode(n: BoardNode) {
+  let url: string | null = null
+  let name = n.name
+  if (n.kind === 'file') url = await getBlobUrl(n.blobId)
+  else if (n.kind === 'note') {
+    url = URL.createObjectURL(new Blob([n.text], { type: 'text/plain' }))
+    name = 'note.txt'
+  }
+  if (!url) return
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+}
+
+let picker: HTMLInputElement | null = null
+
+export function pickFiles(onPick: (files: File[]) => void, accept = '') {
+  if (!picker) {
+    picker = document.createElement('input')
+    picker.type = 'file'
+    picker.style.display = 'none'
+    document.body.appendChild(picker)
+  }
+  picker.multiple = !accept
+  picker.accept = accept
+  picker.value = ''
+  picker.onchange = () => onPick(Array.from(picker!.files ?? []))
+  picker.click()
+}
+
+export function importAt(at: { x: number; y: number }, parentId: string | null = null) {
+  pickFiles((files) => importItems(filesToItems(files), { parentId, at }))
+}
+
+export function askBookmark(at: { x: number; y: number }, parentId: string | null = null) {
+  askText('Ajouter un lien web', { placeholder: 'https://exemple.com', confirmLabel: 'Ajouter' }, (v) => {
+    const url = normalizeUrl(v)
+    if (!url) return showToast('Adresse web invalide')
+    createBookmark(at, url, parentId)
+  })
+}
+
+function moveOut(ids: string[]) {
+  const { nodes } = get().data
+  const root = rootAncestor(nodes, ids[0])
+  const at = root ? { x: root.x + 150, y: root.y + 20 } : { x: 0, y: 0 }
+  commit((d) => moveToCanvas(d, ids, at))
+}
+
+// ---------- Menus contextuels ----------
+
+export const FOLDER_SWATCHES = [
+  { id: 'blue', title: 'Bleu', color: '#5DA8EE' },
+  { id: 'gray', title: 'Gris', color: '#A3A8B0' },
+  { id: 'green', title: 'Vert', color: '#56BE74' },
+  { id: 'yellow', title: 'Jaune', color: '#F2C94C' },
+  { id: 'orange', title: 'Orange', color: '#F5A04A' },
+  { id: 'red', title: 'Rouge', color: '#EE6E6E' },
+  { id: 'purple', title: 'Violet', color: '#AE85EE' },
+]
+
+const NOTE_SWATCHES = [
+  { id: 'default', title: 'Blanc', color: '#FFFFFF' },
+  { id: 'yellow', title: 'Jaune', color: '#FFF1A8' },
+  { id: 'green', title: 'Vert', color: '#CDEFD6' },
+  { id: 'blue', title: 'Bleu', color: '#D3E6FF' },
+  { id: 'pink', title: 'Rose', color: '#FFD9E6' },
+  { id: 'purple', title: 'Violet', color: '#E6DAFF' },
+]
+
+const FRAME_SWATCHES = [
+  { id: 'gray', title: 'Gris', color: '#C9CBD1' },
+  { id: 'blue', title: 'Bleu', color: '#9CC7F5' },
+  { id: 'green', title: 'Vert', color: '#A6DDB6' },
+  { id: 'yellow', title: 'Jaune', color: '#F3DB8A' },
+  { id: 'red', title: 'Rouge', color: '#F2AAAA' },
+  { id: 'purple', title: 'Violet', color: '#CDB6F4' },
+]
+
+const TAGGABLE = new Set(['folder', 'file', 'note', 'bookmark', 'checklist'])
+
+export function showNodeMenu(e: React.MouseEvent, id: string) {
+  e.preventDefault()
+  e.stopPropagation()
+  const s = get()
+  const n = s.data.nodes[id]
+  if (!n) return
+  const sel = s.selection.includes(id) ? s.selection : [id]
+  set({ selection: sel, selectedLink: null })
+  const many = sel.length > 1
+  const items: MenuItem[] = []
+
+  if (!many) {
+    switch (n.kind) {
+      case 'folder':
+        items.push({ label: s.expanded[id] ? 'Replier' : 'Dérouler', shortcut: 'Espace', action: () => toggleExpanded(id) })
+        items.push({ label: 'Nouveau dossier ici', action: () => createFolder({ x: 0, y: 0 }, id) })
+        items.push({ label: 'Importer des fichiers ici…', action: () => importAt({ x: 0, y: 0 }, id) })
+        items.push({ label: 'Ajouter un lien web ici…', action: () => askBookmark({ x: 0, y: 0 }, id) })
+        items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        break
+      case 'file':
+        items.push({ label: 'Aperçu', shortcut: 'Espace', action: () => openItem(id) })
+        items.push({ label: 'Télécharger', action: () => downloadNode(n) })
+        items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        break
+      case 'note':
+        items.push({ label: 'Modifier', shortcut: '↩', action: () => startEditing(id) })
+        items.push({ label: 'Aperçu', shortcut: 'Espace', action: () => openItem(id) })
+        break
+      case 'bookmark':
+        items.push({ label: 'Ouvrir le lien', shortcut: 'Espace', action: () => openUrl(n.url) })
+        items.push({ label: 'Copier l’adresse', action: () => navigator.clipboard?.writeText(n.url) })
+        items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        break
+      case 'kanban':
+        items.push({ label: 'Ajouter une colonne', action: () => addColumn(id) })
+        items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        break
+      case 'checklist':
+        items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        items.push({ label: 'Retirer les éléments cochés', action: () => clearDone(id) })
+        break
+      case 'frame':
+        items.push({ label: 'Renommer la zone', shortcut: '↩', action: () => startEditing(id) })
+        break
+      case 'text':
+        items.push({ label: 'Modifier', shortcut: '↩', action: () => startEditing(id) })
+        for (const [size, label] of [
+          ['h1', 'Titre'],
+          ['h2', 'Sous-titre'],
+          ['body', 'Texte'],
+        ] as const)
+          items.push({ label, shortcut: n.size === size ? '✓' : undefined, action: () => setNodeProps([id], { size }) })
+        break
+    }
+  }
+
+  if (sel.every((x) => TAGGABLE.has(s.data.nodes[x]?.kind))) {
+    items.push({ label: 'Étiquettes…', action: () => set({ tagPicker: sel }) })
+  }
+  const kinds = new Set(sel.map((x) => s.data.nodes[x]?.kind))
+  if (kinds.size === 1) {
+    const swatches = n.kind === 'folder' ? FOLDER_SWATCHES : n.kind === 'note' ? NOTE_SWATCHES : n.kind === 'frame' ? FRAME_SWATCHES : null
+    if (swatches) {
+      const value = 'color' in n ? (n.color ?? swatches[0].id) : undefined
+      items.push('sep', { heading: 'Couleur' }, { swatches, value, onPick: (c) => setNodeProps(sel, { color: c }) })
+    }
+  }
+  if (sel.some((x) => s.data.nodes[x]?.parentId)) {
+    items.push('sep', { label: 'Sortir sur le tableau', action: () => moveOut(sel.filter((x) => s.data.nodes[x]?.parentId)) })
+  }
+  if (many && sel.every((x) => s.data.nodes[x]?.parentId === null)) {
+    items.push('sep', { label: 'Grouper dans une zone', action: () => frameAround(sel) })
+  }
+  items.push('sep', {
+    label: many ? `Supprimer ${sel.length} éléments` : n.kind === 'frame' ? 'Supprimer la zone' : 'Supprimer',
+    shortcut: '⌫',
+    danger: true,
+    action: () => deleteNodes(sel),
+  })
+  openMenu(e.clientX, e.clientY, items)
+}
+
+/** Éléments qu'on peut ajouter (clic droit, barre d'outils). `smart` = chercher une place libre. */
+export function addItems(at: { x: number; y: number }, smart = false): MenuItem[] {
+  const place = (w: number, h: number) => {
+    const p = { x: at.x - w / 2, y: at.y - h / 2 }
+    return smart ? freeSpot(p, w, h) : p
+  }
+  return [
+    { label: 'Dossier', action: () => createFolder(place(ICON_W, ICON_H + 36)) },
+    { label: 'Note', action: () => createNote(place(NOTE_W, 100)) },
+    { label: 'Kanban', action: () => createKanban(place(780, 260)) },
+    { label: 'Liste de tâches', action: () => createChecklist(place(CHECKLIST_W, 150)) },
+    { label: 'Texte / titre', action: () => createText(place(300, 50)) },
+    { label: 'Zone', action: () => createFrame(place(640, 400)) },
+    { label: 'Lien web…', action: () => askBookmark(place(BOOKMARK_W, 62)) },
+    { label: 'Importer des fichiers…', action: () => importAt(place(ICON_W, ICON_H + 36)) },
+  ]
+}
+
+export function showCanvasMenu(e: React.MouseEvent) {
+  e.preventDefault()
+  const at = screenToWorld(get().viewport, e.clientX, e.clientY)
+  set({ selection: [], selectedLink: null })
+  openMenu(e.clientX, e.clientY, [{ heading: 'Ajouter ici' }, ...addItems(at)])
+}
+
+export function showLinkMenu(e: React.MouseEvent, id: string) {
+  e.preventDefault()
+  e.stopPropagation()
+  set({ selectedLink: id, selection: [] })
+  const l = get().data.links[id]
+  openMenu(e.clientX, e.clientY, [
+    { label: l?.label ? 'Modifier le libellé' : 'Ajouter un libellé', action: () => set({ editingLinkId: id }) },
+    { label: 'Inverser le sens', action: () => reverseLink(id) },
+    'sep',
+    { label: 'Supprimer le lien', shortcut: '⌫', danger: true, action: () => deleteLink(id) },
+  ])
+}

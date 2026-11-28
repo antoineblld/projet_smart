@@ -1,0 +1,120 @@
+import { memo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { onRowPointerDown, openItem, showNodeMenu } from '../interactions'
+import { toggleExpanded, useBoard } from '../store'
+import type { BoardNode } from '../types'
+import { childrenOf, countChildren, displayName, formatSize, isImageNode, prettyUrl } from '../utils'
+import { RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
+import { IconChevron, IconGlobe, MiniDoc, MiniFolder, MiniNote } from './Icons'
+
+/** Contenu déroulé d'un dossier posé sur le tableau. */
+export function FolderPanel({ folderId }: { folderId: string }) {
+  const children = useBoard(useShallow((s) => childrenOf(s.data.nodes, folderId)))
+  const isDrop = useBoard((s) => s.dropTarget === folderId)
+  return (
+    <div className={cls('panel', { 'drop-target': isDrop })} data-drop-folder={folderId} onDoubleClick={stop}>
+      <div className="panel-scroll">
+        {children.length === 0 ? (
+          <div className="panel-empty">
+            Dossier vide
+            <span>Glissez des éléments ici</span>
+          </div>
+        ) : (
+          children.map((c) => <Row key={c.id} node={c} depth={0} />)
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SubRows({ folderId, depth }: { folderId: string; depth: number }) {
+  const children = useBoard(useShallow((s) => childrenOf(s.data.nodes, folderId)))
+  if (!children.length)
+    return (
+      <div className="row row-empty" style={{ paddingLeft: 30 + depth * 16 }}>
+        Vide
+      </div>
+    )
+  return (
+    <>
+      {children.map((c) => (
+        <Row key={c.id} node={c} depth={depth} />
+      ))}
+    </>
+  )
+}
+
+export function RowIcon({ node }: { node: BoardNode }) {
+  if (node.kind === 'folder') return <MiniFolder color={node.color} />
+  if (node.kind === 'note') return <MiniNote />
+  if (node.kind === 'bookmark') return <IconGlobe width={15} height={15} className="row-globe" />
+  if (isImageNode(node)) return <Thumb blobId={node.blobId} w={18} h={18} className="row-thumb" />
+  if (node.kind === 'file') return <MiniDoc name={node.name} />
+  return <MiniNote />
+}
+
+const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number }) {
+  const id = node.id
+  const isFolder = node.kind === 'folder'
+  const selected = useBoard((s) => s.selection.includes(id))
+  const editing = useBoard((s) => s.editingId === id)
+  const expanded = useBoard((s) => isFolder && !!s.expanded[id])
+  const isDrop = useBoard((s) => s.dropTarget === id)
+  const count = useBoard((s) => (isFolder ? countChildren(s.data.nodes, id) : 0))
+  const dragged = useBoard((s) => !!s.rowDrag?.ids.includes(id))
+  const flash = useBoard((s) => s.flashId === id)
+  const dimmed = useDimmed(id)
+
+  const meta =
+    node.kind === 'file'
+      ? formatSize(node.size)
+      : node.kind === 'folder'
+        ? count
+          ? String(count)
+          : ''
+        : node.kind === 'bookmark'
+          ? prettyUrl(node.url).split('/')[0]
+          : ''
+
+  return (
+    <>
+      <div
+        className={cls('row', { selected, 'drop-target': isDrop, dimmed: dragged || dimmed, flash })}
+        style={{ paddingLeft: 6 + depth * 16 }}
+        data-drop-folder={isFolder ? id : undefined}
+        data-row-id={id}
+        onPointerDown={(e) => onRowPointerDown(e, id)}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          openItem(id)
+        }}
+        onContextMenu={(e) => showNodeMenu(e, id)}
+      >
+        {isFolder ? (
+          <button
+            className={cls('row-chevron', { open: expanded })}
+            onPointerDown={stop}
+            onDoubleClick={stop}
+            onClick={() => toggleExpanded(id)}
+            aria-label={expanded ? 'Replier' : 'Dérouler'}
+          >
+            <IconChevron width={11} height={11} strokeWidth={2} />
+          </button>
+        ) : (
+          <span className="row-chevron-space" />
+        )}
+        <span className="row-icon">
+          <RowIcon node={node} />
+        </span>
+        {editing && node.kind !== 'note' ? (
+          <RenameInput node={node} className="row-rename" />
+        ) : (
+          <span className="row-name">{displayName(node)}</span>
+        )}
+        <TagDots tags={node.tags} />
+        {meta && <span className="row-meta">{meta}</span>}
+      </div>
+      {expanded && <SubRows folderId={id} depth={depth + 1} />}
+    </>
+  )
+})

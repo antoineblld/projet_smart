@@ -1,0 +1,142 @@
+export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text'
+
+interface BaseNode {
+  id: string
+  kind: NodeKind
+  name: string
+  /** null = posé sur le tableau, sinon id du dossier qui le contient */
+  parentId: string | null
+  /** position (coin haut-gauche du corps) quand l'élément est sur le tableau */
+  x: number
+  y: number
+  z: number
+  createdAt: number
+  /** ids d'étiquettes */
+  tags?: string[]
+}
+
+export type FolderColor = 'blue' | 'gray' | 'green' | 'yellow' | 'orange' | 'red' | 'purple'
+
+export interface FolderNode extends BaseNode {
+  kind: 'folder'
+  color?: FolderColor
+}
+
+export interface FileNode extends BaseNode {
+  kind: 'file'
+  mime: string
+  size: number
+  blobId: string
+  /** taille d'affichage pour les images (miniature) */
+  w?: number
+  h?: number
+}
+
+export type NoteColor = 'default' | 'yellow' | 'green' | 'blue' | 'pink' | 'purple'
+
+export interface NoteNode extends BaseNode {
+  kind: 'note'
+  text: string
+  color?: NoteColor
+}
+
+export interface BookmarkNode extends BaseNode {
+  kind: 'bookmark'
+  url: string
+}
+
+export interface KanbanCard {
+  id: string
+  title: string
+  notes: string
+  labels: string[]
+  due?: string
+  done?: boolean
+}
+
+export interface KanbanColumn {
+  id: string
+  title: string
+  cards: KanbanCard[]
+}
+
+export interface KanbanNode extends BaseNode {
+  kind: 'kanban'
+  columns: KanbanColumn[]
+}
+
+export interface ChecklistItem {
+  id: string
+  text: string
+  done: boolean
+}
+
+export interface ChecklistNode extends BaseNode {
+  kind: 'checklist'
+  items: ChecklistItem[]
+}
+
+export type FrameColor = 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple'
+
+export interface FrameNode extends BaseNode {
+  kind: 'frame'
+  w: number
+  h: number
+  color?: FrameColor
+}
+
+export type TextSize = 'h1' | 'h2' | 'body'
+
+export interface TextNode extends BaseNode {
+  kind: 'text'
+  text: string
+  size: TextSize
+}
+
+export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode
+
+export interface Link {
+  id: string
+  from: string
+  to: string
+  label: string
+}
+
+export interface BoardData {
+  title: string
+  nodes: Record<string, BoardNode>
+  links: Record<string, Link>
+}
+
+export interface Viewport {
+  x: number
+  y: number
+  zoom: number
+}
+
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export interface Size {
+  w: number
+  h: number
+}
+
+export interface Label {
+  id: string
+  name: string
+  color: string
+}
+
+export interface BoardMeta {
+  id: string
+  title: string
+  icon: string
+  createdAt: number
+  updatedAt: number
+  count: number
+}

@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState } from 'react'
+import { showLinkMenu } from '../interactions'
+import { closeMenu, setLinkLabel, useBoard } from '../store'
+import type { Link } from '../types'
+import { linkRect, rectExitPoint, rootAncestor } from '../utils'
+import { cls, stop } from './common'
+
+function LabelEditor({ link, x, y }: { link: Link; x: number; y: number }) {
+  const [value, setValue] = useState(link.label)
+  const ref = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  useEffect(() => {
+    ref.current?.focus()
+    ref.current?.select()
+  }, [])
+  const finish = (save: boolean) => {
+    if (done.current) return
+    done.current = true
+    if (save) setLinkLabel(link.id, value.trim())
+    useBoard.setState({ editingLinkId: null })
+  }
+  return (
+    <input
+      ref={ref}
+      className="link-label editing"
+      style={{ left: x, top: y, width: Math.max(90, value.length * 7.5 + 28) }}
+      value={value}
+      placeholder="Libellé"
+      onChange={(e) => setValue(e.target.value)}
+      onPointerDown={stop}
+      onBlur={() => finish(true)}
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Enter') finish(true)
+        if (e.key === 'Escape') finish(false)
+      }}
+    />
+  )
+}
+
+export function LinksLayer() {
+  const links = useBoard((s) => s.data.links)
+  const nodes = useBoard((s) => s.data.nodes)
+  const sizes = useBoard((s) => s.sizes)
+  const selectedLink = useBoard((s) => s.selectedLink)
+  const editingLinkId = useBoard((s) => s.editingLinkId)
+  const draft = useBoard((s) => s.linkDraft)
+
+  const shapes = Object.values(links).flatMap((l) => {
+    // Si un élément est rangé dans un dossier, le lien s'accroche au dossier visible
+    const a = rootAncestor(nodes, l.from)
+    const b = rootAncestor(nodes, l.to)
+    if (!a || !b || a.id === b.id) return []
+    const ra = linkRect(a, sizes)
+    const rb = linkRect(b, sizes)
+    const ca = { x: ra.x + ra.w / 2, y: ra.y + ra.h / 2 }
+    const cb = { x: rb.x + rb.w / 2, y: rb.y + rb.h / 2 }
+    const p1 = rectExitPoint(ra, cb.x, cb.y, 8)
+    const p2 = rectExitPoint(rb, ca.x, ca.y, 12)
+    return [{ l, p1, p2, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } }]
+  })
+
+  let draftPath: string | null = null
+  if (draft) {
+    const src = nodes[draft.from]
+    if (src) {
+      const r = linkRect(src, sizes)
+      const tgt = draft.target ? rootAncestor(nodes, draft.target) : null
+      let end = { x: draft.x, y: draft.y }
+      if (tgt) {
+        const rt = linkRect(tgt, sizes)
+        end = rectExitPoint(rt, r.x + r.w / 2, r.y + r.h / 2, 12)
+      }
+      const start = rectExitPoint(r, end.x, end.y, 8)
+      draftPath = `M${start.x} ${start.y}L${end.x} ${end.y}`
+    }
+  }
+
+  return (
+    <>
+      <svg className="links" width="1" height="1">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M1.5 1.5 7.5 5 1.5 8.5" fill="none" style={{ stroke: 'var(--link)' }} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </marker>
+          <marker id="arrow-sel" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+            <path d="M1.5 1.5 7.5 5 1.5 8.5" fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </marker>
+        </defs>
+        {shapes.map(({ l, p1, p2 }) => {
+          const d = `M${p1.x} ${p1.y}L${p2.x} ${p2.y}`
+          const sel = selectedLink === l.id
+          return (
+            <g key={l.id} className={cls('link', { selected: sel })}>
+              <path
+                className="link-hit"
+                d={d}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return
+                  e.stopPropagation()
+                  closeMenu()
+                  useBoard.setState({ selectedLink: l.id, selection: [] })
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  useBoard.setState({ editingLinkId: l.id })
+                }}
+                onContextMenu={(e) => showLinkMenu(e, l.id)}
+              />
+              <path className="link-line" d={d} markerEnd={`url(#${sel ? 'arrow-sel' : 'arrow'})`} />
+            </g>
+          )
+        })}
+        {draftPath && <path className="link-line draft" d={draftPath} markerEnd="url(#arrow-sel)" />}
+      </svg>
+      {shapes.map(({ l, mid }) =>
+        editingLinkId === l.id ? (
+          <LabelEditor key={l.id} link={l} x={mid.x} y={mid.y} />
+        ) : l.label ? (
+          <div
+            key={l.id}
+            className={cls('link-label', { selected: selectedLink === l.id })}
+            style={{ left: mid.x, top: mid.y }}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return
+              e.stopPropagation()
+              useBoard.setState({ selectedLink: l.id, selection: [] })
+            }}
+            onDoubleClick={(e) => {
+              e.stopPropagation()
+              useBoard.setState({ editingLinkId: l.id })
+            }}
+            onContextMenu={(e) => showLinkMenu(e, l.id)}
+          >
+            {l.label}
+          </div>
+        ) : null,
+      )}
+    </>
+  )
+}
