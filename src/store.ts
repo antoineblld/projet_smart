@@ -126,12 +126,34 @@ interface State {
   eventEditor: { calendarId: string; eventId: string } | null
   calDrag: { calendarId: string; eventId?: string; card?: { kanbanId: string; cardId: string }; title: string; x: number; y: number } | null
   calDrop: { calendarId: string; date: string } | null
+  selectMode: boolean
+  hoverPreview: boolean
+  commentsFor: string | null
+  readAt: Record<string, number>
+}
+
+function readPref<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(key)
+    return v === null ? fallback : (JSON.parse(v) as T)
+  } catch {
+    return fallback
+  }
+}
+
+export function writePref(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* stockage indisponible */
+  }
 }
 
 export const emptyBoard = (title = ''): BoardData => ({ title, nodes: {}, links: {} })
 
 function readSidebarPref() {
   try {
+    if (window.innerWidth < 760) return false
     return localStorage.getItem('tableau:sidebar') !== '0'
   } catch {
     return true
@@ -183,6 +205,10 @@ export const useBoard = create<State>(() => ({
   eventEditor: null,
   calDrag: null,
   calDrop: null,
+  selectMode: false,
+  hoverPreview: readPref('tableau:hover-preview', false),
+  commentsFor: null,
+  readAt: readPref('tableau:read', {}),
 }))
 
 const get = useBoard.getState
@@ -560,4 +586,30 @@ export function setSidebar(open: boolean) {
   } catch {
     /* stockage indisponible */
   }
+}
+
+// ---------- Commentaires ----------
+
+export function addComment(nodeId: string, text: string) {
+  const clean = text.trim()
+  if (!clean) return
+  const acc = get().account
+  const c = { id: uid(), text: clean, author: acc?.name ?? 'Moi', authorId: acc?.id ?? 'local', at: Date.now() }
+  commit((d) => updateNodes(d, [nodeId], (n) => ({ ...n, comments: [...(n.comments ?? []), c] })))
+  markRead(nodeId)
+}
+
+export function deleteComment(nodeId: string, commentId: string) {
+  commit((d) => updateNodes(d, [nodeId], (n) => ({ ...n, comments: (n.comments ?? []).filter((c) => c.id !== commentId) })))
+}
+
+export function markRead(nodeId: string) {
+  const readAt = { ...get().readAt, [nodeId]: Date.now() }
+  set({ readAt })
+  writePref('tableau:read', readAt)
+}
+
+export function setHoverPreview(on: boolean) {
+  set({ hoverPreview: on })
+  writePref('tableau:hover-preview', on)
 }

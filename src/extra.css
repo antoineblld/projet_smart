@@ -2058,3 +2058,261 @@
     padding: 0 10px;
   }
 }
+
+/* ---------- Sélection multiple ---------- */
+
+.tool.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.canvas.select-mode {
+  cursor: crosshair;
+}
+
+/* ---------- Commentaires ---------- */
+
+.comment-badge {
+  position: absolute;
+  z-index: 3;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--bg);
+  border-radius: 999px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.comment-badge.unread {
+  background: var(--danger);
+  color: #fff;
+  animation: badge-pop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+@keyframes badge-pop {
+  from {
+    transform: scale(0.3);
+  }
+}
+
+.comment-list {
+  max-height: 46vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.comment {
+  display: flex;
+  gap: 10px;
+}
+
+.comment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.comment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.comment-head span {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.comment-head .icon-btn {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.comment-text {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+.comment-new {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.comment-new textarea {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+/* ---------- Options ---------- */
+
+.sb-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sb-option input {
+  accent-color: var(--accent);
+}
+
+.panel.peek {
+  animation: unfold 0.14s ease-out;
+  box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow);
+}
+
+/* ---------- Téléphone et petite tablette ---------- */
+
+@media (max-width: 760px) {
+  .titlebar {
+    top: max(10px, env(safe-area-inset-top));
+    left: 10px;
+    max-width: calc(100vw - 150px);
+  }
+  .title-input,
+  .title-mirror {
+    font-size: 14px;
+  }
+  .topright {
+    top: max(10px, env(safe-area-inset-top));
+    right: 10px;
+    gap: 6px;
+  }
+  .search-btn,
+  .share-btn {
+    height: 36px;
+    padding: 0 10px;
+  }
+  .peers .avatar:nth-child(n + 3) {
+    display: none;
+  }
+  .toolbar,
+  .toolbar.shifted {
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    transform: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-start;
+  }
+  .toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .toolbar .tool {
+    flex: none;
+    height: 40px;
+    padding: 0 11px;
+  }
+  .toolbar .tool span {
+    display: none;
+  }
+  .zoom {
+    display: none;
+  }
+  .toast {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px);
+    max-width: calc(100vw - 20px);
+  }
+  .sidebar {
+    top: max(10px, env(safe-area-inset-top));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .modal-backdrop {
+    padding: 12px;
+    align-items: flex-end;
+  }
+  .modal-backdrop.top {
+    padding-top: 10vh;
+    align-items: flex-start;
+  }
+  .dialog {
+    width: 100% !important;
+    max-height: 88vh;
+    border-radius: 16px;
+  }
+  .card-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .date-wrap .field {
+    width: 100%;
+  }
+  .share-row {
+    flex-direction: column;
+  }
+  .preview {
+    max-height: calc(100vh - 24px);
+  }
+  .pv-nav {
+    display: none;
+  }
+  .pv-backdrop {
+    padding: 12px;
+  }
+  .menu {
+    min-width: 230px;
+  }
+  .menu-item {
+    height: 34px;
+  }
+  /* iOS zoome sur les champs en dessous de 16 px */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+  .empty-hint {
+    width: calc(100vw - 40px);
+  }
+  .link-handle {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+/* Écrans tactiles : poignées et flèches toujours visibles, plus grandes */
+@media (hover: none) {
+  .node.selected > .link-handle {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .chevron {
+    width: 28px;
+    height: 28px;
+    left: -32px;
+  }
+  .cal-add,
+  .check-del {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    z-index: 35;
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-lg);
+  }
+}

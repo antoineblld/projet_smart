@@ -1,10 +1,10 @@
-import { memo } from 'react'
+import { memo, useRef, useState } from 'react'
 import { onLinkHandleDown, onNodePointerDown, openItem, showNodeMenu } from '../interactions'
 import { toggleExpanded, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodySize, countChildren, formatCount, isImageNode } from '../utils'
 import { FolderPanel } from './FolderPanel'
-import { FileDoc, IconChevron, MacFolder } from './Icons'
+import { FileDoc, IconChevron, IconComment, MacFolder } from './Icons'
 import { CalendarBody } from './Calendar'
 import { KanbanBody } from './Kanban'
 import { BookmarkBody, ChecklistBody, FrameBody, NoteBody, TextBody } from './Widgets'
@@ -46,12 +46,24 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
   const count = useBoard((s) => (s.data.nodes[id]?.kind === 'folder' ? countChildren(s.data.nodes, id) : 0))
   const measured = useBoard((s) => s.sizes[id])
   const remote = useBoard((s) => !!s.remoteMoving[id])
+  const hoverPreview = useBoard((s) => s.hoverPreview)
+  const unread = useBoard((s) => {
+    const n = s.data.nodes[id]
+    if (!n?.comments?.length) return 0
+    const t = s.readAt[id] ?? 0
+    const me = s.account?.id ?? 'local'
+    return n.comments.filter((c) => c.at > t && c.authorId !== me).length
+  })
+  // Aperçu du contenu d'un dossier au survol (option)
+  const [peek, setPeek] = useState(false)
+  const peekTimer = useRef<number | undefined>(undefined)
   const dimmed = useDimmed(id)
 
   if (!node) return null
   const size = bodySize(node, measured ? { [id]: measured } : {})
   const isFrame = node.kind === 'frame'
-  const z = (isFrame ? 0 : 100_000) + node.z + (expanded ? 100_000 : 0) + (dragging && !isFrame ? 1_000_000 : 0)
+  const showPanel = expanded || (peek && hoverPreview && !dragging)
+  const z = (isFrame ? 0 : 100_000) + node.z + (showPanel ? 100_000 : 0) + (dragging && !isFrame ? 1_000_000 : 0)
 
   let content: React.ReactNode
   switch (node.kind) {
@@ -73,7 +85,7 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
             <IconChevron width={12} height={12} strokeWidth={2} />
           </button>
           <NameLabel node={node} editing={editing} sub={formatCount(count)} width={ICON_W} />
-          {expanded && <FolderPanel folderId={id} />}
+          {showPanel && <FolderPanel folderId={id} peek={!expanded} />}
         </>
       )
       break
@@ -136,8 +148,29 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
         else if (node.kind !== 'kanban' && node.kind !== 'checklist' && node.kind !== 'frame' && node.kind !== 'calendar') openItem(id)
       }}
       onContextMenu={(e) => showNodeMenu(e, id)}
+      onMouseEnter={() => {
+        if (node.kind !== 'folder' || !hoverPreview) return
+        window.clearTimeout(peekTimer.current)
+        peekTimer.current = window.setTimeout(() => setPeek(true), 280)
+      }}
+      onMouseLeave={() => {
+        window.clearTimeout(peekTimer.current)
+        if (peek) peekTimer.current = window.setTimeout(() => setPeek(false), 120)
+      }}
     >
       {content}
+      {(node.comments?.length ?? 0) > 0 && !isFrame && (
+        <button
+          className={cls('comment-badge', { unread: unread > 0 })}
+          style={{ left: size.w - 12, top: -9 }}
+          onPointerDown={stop}
+          onDoubleClick={stop}
+          onClick={() => useBoard.setState({ commentsFor: id })}
+          title={unread ? `${unread} commentaire(s) non lu(s)` : 'Commentaires'}
+        >
+          {unread > 0 ? unread : <IconComment width={11} height={11} />}
+        </button>
+      )}
       {!isFrame && (
         <div
           className="link-handle"

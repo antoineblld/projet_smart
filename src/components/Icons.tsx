@@ -257,3 +257,14 @@ export const IconUsers = (p: P) => (
     <path d="M10.5 3.9a2.3 2.3 0 0 1 0 4.3M12.2 10.2c1 .6 1.7 1.7 2 3.1" />
   </svg>
 )
+export const IconSelect = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 5V3.5a1 1 0 0 1 1-1H5M8 2.5h1.5M2.5 8v1.5M2.5 12.5v.0" strokeDasharray="0" />
+    <path d="M7.5 7.5 13.5 9.6l-2.7 1.2-1.2 2.7z" />
+  </svg>
+)
+export const IconComment = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v5.5A1.5 1.5 0 0 1 12 11H7l-3 2.5V11a1.5 1.5 0 0 1-1.5-1.5z" />
+  </svg>
+)

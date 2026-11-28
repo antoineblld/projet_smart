@@ -8,11 +8,11 @@ import { RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
 import { IconChevron, IconGlobe, MiniDoc, MiniFolder, MiniNote } from './Icons'
 
 /** Contenu déroulé d'un dossier posé sur le tableau. */
-export function FolderPanel({ folderId }: { folderId: string }) {
+export function FolderPanel({ folderId, peek }: { folderId: string; peek?: boolean }) {
   const children = useBoard(useShallow((s) => childrenOf(s.data.nodes, folderId)))
   const isDrop = useBoard((s) => s.dropTarget === folderId)
   return (
-    <div className={cls('panel', { 'drop-target': isDrop })} data-drop-folder={folderId} onDoubleClick={stop}>
+    <div className={cls('panel', { 'drop-target': isDrop, peek: !!peek })} data-drop-folder={folderId} onDoubleClick={stop}>
       <div className="panel-scroll">
         {children.length === 0 ? (
           <div className="panel-empty">

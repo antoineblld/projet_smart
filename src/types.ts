@@ -13,6 +13,16 @@ interface BaseNode {
   createdAt: number
   /** ids d'étiquettes */
   tags?: string[]
+  comments?: Comment[]
+}
+
+export interface Comment {
+  id: string
+  text: string
+  author: string
+  /** id du compte, ou 'local' hors connexion */
+  authorId: string
+  at: number
 }
 
 export type FolderColor = 'blue' | 'gray' | 'green' | 'yellow' | 'orange' | 'red' | 'purple'

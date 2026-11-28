@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { collectDropped, importItems } from '../importer'
-import { hitTest, showCanvasMenu, trackPointer } from '../interactions'
+import { fakeMouse, hitTest, longPress, showCanvasMenu, trackPointer } from '../interactions'
 import { closeMenu, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodyRect, rectsIntersect, screenToWorld, zoomAround } from '../utils'
@@ -59,6 +59,7 @@ export function Canvas() {
   const marquee = useBoard((s) => s.marquee)
   const nodes = useBoard((s) => s.data.nodes)
   const tag = useBoard((s) => s.tagFilter)
+  const selectMode = useBoard((s) => s.selectMode)
   const filter = useMemo(() => ({ tag, matches: computeMatches(nodes, tag) }), [nodes, tag])
   const [panning, setPanning] = useState(false)
   const [fileOver, setFileOver] = useState(false)
@@ -84,53 +85,117 @@ export function Canvas() {
     return () => el.removeEventListener('wheel', onWheel)
   }, [])
 
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 && e.button !== 1) return
-    closeMenu()
-    const st = useBoard.getState()
-    if (st.editingId || st.editingLinkId) (document.activeElement as HTMLElement | null)?.blur()
-    // Maj + glisser : sélection rectangulaire
-    if (e.button === 0 && e.shiftKey) {
-      const x0 = e.clientX
-      const y0 = e.clientY
-      const before = st.selection
-      trackPointer(e, {
-        onMove(ev) {
-          useBoard.setState({ marquee: { x0, y0, x1: ev.clientX, y1: ev.clientY } })
-        },
-        onEnd(ev, started) {
-          useBoard.setState({ marquee: null })
-          if (!started) return
-          const s = useBoard.getState()
-          const a = screenToWorld(s.viewport, Math.min(x0, ev.clientX), Math.min(y0, ev.clientY))
-          const b = screenToWorld(s.viewport, Math.max(x0, ev.clientX), Math.max(y0, ev.clientY))
-          const box = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }
-          const hits = Object.values(s.data.nodes)
-            .filter((n) => {
-              if (n.parentId !== null) return false
-              const r = bodyRect(n, s.sizes)
-              // une zone n'est sélectionnée que si elle est entièrement dans le cadre
-              if (n.kind === 'frame') return r.x >= box.x && r.y >= box.y && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h
-              return rectsIntersect(box, r)
-            })
-            .map((n) => n.id)
-          useBoard.setState({ selection: Array.from(new Set([...before, ...hits])), selectedLink: null })
-        },
-      })
-      return
+  // Sélection rectangulaire (Maj + glisser, clic droit glissé, ou mode sélection)
+  const suppressMenu = useRef(false)
+  const marqueeSelect = (e: React.PointerEvent, right: boolean) => {
+    const x0 = e.clientX
+    const y0 = e.clientY
+    const before = useBoard.getState().selection
+    trackPointer(e, {
+      threshold: 5,
+      onStart() {
+        if (right) {
+          suppressMenu.current = true
+          closeMenu()
+        }
+      },
+      onMove(ev) {
+        useBoard.setState({ marquee: { x0, y0, x1: ev.clientX, y1: ev.clientY } })
+      },
+      onEnd(ev, started) {
+        useBoard.setState({ marquee: null })
+        if (!started) {
+          if (!right) useBoard.setState({ selection: [], selectedLink: null })
+          return
+        }
+        const s = useBoard.getState()
+        const a = screenToWorld(s.viewport, Math.min(x0, ev.clientX), Math.min(y0, ev.clientY))
+        const b = screenToWorld(s.viewport, Math.max(x0, ev.clientX), Math.max(y0, ev.clientY))
+        const box = { x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }
+        const hits = Object.values(s.data.nodes)
+          .filter((n) => {
+            if (n.parentId !== null) return false
+            const r = bodyRect(n, s.sizes)
+            // une zone n'est sélectionnée que si elle est entièrement dans le cadre
+            if (n.kind === 'frame') return r.x >= box.x && r.y >= box.y && r.x + r.w <= box.x + box.w && r.y + r.h <= box.y + box.h
+            return rectsIntersect(box, r)
+          })
+          .map((n) => n.id)
+        useBoard.setState({ selection: Array.from(new Set([...before, ...hits])), selectedLink: null })
+        if (right) window.setTimeout(() => (suppressMenu.current = false), 400)
+      },
+    })
+  }
+
+  // Deux doigts : pincer pour zoomer, glisser pour se déplacer
+  const touches = useRef(new Map<number, { x: number; y: number }>()).current
+  const pinching = useRef(false)
+  const startPinch = () => {
+    pinching.current = true
+    setPanning(false)
+    const pts = () => [...touches.values()]
+    const [a, b] = pts()
+    const d0 = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y))
+    const c0 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+    const vp0 = useBoard.getState().viewport
+    const move = (ev: PointerEvent) => {
+      if (!touches.has(ev.pointerId)) return
+      touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY })
+      const [p, q] = pts()
+      if (!q) return
+      const d = Math.hypot(p.x - q.x, p.y - q.y)
+      const c = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+      const z = zoomAround(vp0, (vp0.zoom * d) / d0, c0.x, c0.y)
+      useBoard.setState({ viewport: { ...z, x: z.x + c.x - c0.x, y: z.y + c.y - c0.y } })
     }
-    // Glisser le fond : déplacer le tableau
+    const up = (ev: PointerEvent) => {
+      touches.delete(ev.pointerId)
+      if (touches.size >= 2) return
+      pinching.current = false
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+  }
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return
+    const st = useBoard.getState()
+    if (e.button !== 2) closeMenu()
+    if (st.editingId || st.editingLinkId) (document.activeElement as HTMLElement | null)?.blur()
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      const clear = (ev: PointerEvent) => {
+        if (ev.pointerId !== e.pointerId) return
+        if (!pinching.current) touches.delete(e.pointerId)
+        window.removeEventListener('pointerup', clear)
+        window.removeEventListener('pointercancel', clear)
+      }
+      window.addEventListener('pointerup', clear)
+      window.addEventListener('pointercancel', clear)
+      if (touches.size === 2) return startPinch()
+      if (touches.size > 2) return
+    }
+    if (e.button === 2 || (e.button === 0 && (e.shiftKey || st.selectMode))) return marqueeSelect(e, e.button === 2)
+    // Glisser le fond : déplacer le tableau (appui long au doigt : menu)
+    const lp = longPress(e, (x, y) => showCanvasMenu(fakeMouse(x, y)))
     const start = st.viewport
     trackPointer(e, {
       onStart() {
-        setPanning(true)
+        lp.cancel()
+        if (!pinching.current) setPanning(true)
       },
       onMove(_ev, dx, dy) {
+        if (pinching.current) return
         useBoard.setState({ viewport: { ...start, x: start.x + dx, y: start.y + dy } })
       },
       onEnd(_ev, started) {
+        lp.cancel()
         setPanning(false)
-        if (!started) useBoard.setState({ selection: [], selectedLink: null })
+        if (!started && !lp.fired()) useBoard.setState({ selection: [], selectedLink: null })
       },
     })
   }
@@ -172,7 +237,7 @@ export function Canvas() {
     <FilterContext.Provider value={filter}>
       <div
         ref={ref}
-        className={cls('canvas', { panning, 'file-over': fileOver })}
+        className={cls('canvas', { panning, 'file-over': fileOver, 'select-mode': selectMode })}
         style={dotsStyle(viewport.x, viewport.y, viewport.zoom)}
         onPointerDown={onPointerDown}
         onPointerMove={(e) => {
@@ -181,7 +246,14 @@ export function Canvas() {
           sendCursor(Math.round(w.x), Math.round(w.y))
         }}
         onPointerLeave={() => useBoard.getState().account && sendCursor(null, null)}
-        onContextMenu={showCanvasMenu}
+        onContextMenu={(e) => {
+          if (suppressMenu.current) {
+            e.preventDefault()
+            suppressMenu.current = false
+            return
+          }
+          showCanvasMenu(e)
+        }}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}

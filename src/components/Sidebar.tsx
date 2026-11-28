@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { exportBoards, importBackup } from '../backup'
 import { BOARD_ICONS, createBoard, deleteBoards, duplicateBoards, renameBoard, setBoardIcon, switchBoard } from '../boards'
 import { pickFiles } from '../interactions'
-import { askText, confirmDialog, openMenu, setSidebar, useBoard } from '../store'
+import { askText, confirmDialog, openMenu, setHoverPreview, setSidebar, useBoard } from '../store'
 import type { BoardMeta } from '../types'
 import { normalize, timeAgo } from '../utils'
 import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload, IconUsers } from './Icons'
@@ -40,6 +40,7 @@ export function Sidebar() {
   const labels = useBoard((s) => s.labels)
   const tagFilter = useBoard((s) => s.tagFilter)
   const me = useBoard((s) => s.account?.id)
+  const hoverPreview = useBoard((s) => s.hoverPreview)
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
   const [selecting, setSelecting] = useState(false)
@@ -72,6 +73,7 @@ export function Sidebar() {
     }
     anchor.current = id
     switchBoard(id)
+    if (window.innerWidth < 760) setSidebar(false)
   }
 
   const rowMenu = (e: React.MouseEvent, b: BoardMeta) => {
@@ -222,6 +224,10 @@ export function Sidebar() {
           ))}
         </div>
         <div className="sb-hint">Cliquez une étiquette pour la mettre en évidence sur le tableau.</div>
+        <label className="sb-option">
+          <input type="checkbox" checked={hoverPreview} onChange={(e) => setHoverPreview(e.target.checked)} />
+          Afficher le contenu d’un dossier au survol
+        </label>
       </div>
 
       <AccountSection />

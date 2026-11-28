@@ -18,6 +18,7 @@ import {
 } from '../store'
 import { CHECKLIST_W, ICON_H, ICON_W, NOTE_W, bodyRect, displayName, zoomAround } from '../utils'
 import {
+  IconSelect,
   IconCalendar,
   IconChecklist,
   IconClose,
@@ -114,6 +115,7 @@ export function TopRight() {
 
 export function Toolbar() {
   const shifted = useBoard((s) => s.sidebarOpen)
+  const selectMode = useBoard((s) => s.selectMode)
   const center = () => viewportCenterWorld()
   const at = (w: number, h: number) => {
     const c = center()
@@ -154,6 +156,14 @@ export function Toolbar() {
         <span>Plus</span>
       </button>
       <span className="tool-sep" />
+      <button
+        className={cls('tool', { active: selectMode })}
+        onClick={() => useBoard.setState({ selectMode: !selectMode })}
+        title="Sélectionner plusieurs éléments (ou clic droit glissé, ou Maj + glisser)"
+      >
+        <IconSelect />
+        <span>Sélection</span>
+      </button>
       <button className="tool" onClick={() => importAt(at(ICON_W, ICON_H + 36))} title="Importer des fichiers">
         <IconUpload />
         <span>Importer</span>

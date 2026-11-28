@@ -153,11 +153,27 @@ function insideFrames(frameIds: string[], exclude: Set<string>): string[] {
 
 // ---------- Glisser un élément du tableau ----------
 
+/** Appui long au doigt : ouvre le menu (iPhone/iPad n'ont pas de clic droit). */
+export function longPress(e: React.PointerEvent, open: (x: number, y: number) => void) {
+  if (e.pointerType !== 'touch') return { cancel: () => {}, fired: () => false }
+  let fired = false
+  const { clientX, clientY } = e
+  const t = window.setTimeout(() => {
+    fired = true
+    open(clientX, clientY)
+  }, 550)
+  return { cancel: () => window.clearTimeout(t), fired: () => fired }
+}
+
+export const fakeMouse = (x: number, y: number) =>
+  ({ clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} }) as unknown as React.MouseEvent
+
 export function onNodePointerDown(e: React.PointerEvent, id: string) {
   if (e.button !== 0) return
   e.stopPropagation()
   closeMenu()
-  const additive = e.shiftKey || e.metaKey
+  const lp = longPress(e, (x, y) => showNodeMenu(fakeMouse(x, y), id))
+  const additive = e.shiftKey || e.metaKey || get().selectMode
   const { next, wasSelected } = nextSelection(id, additive)
   set({ selection: next, selectedLink: null })
   if (additive && wasSelected) return
@@ -171,6 +187,8 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
 
   trackPointer(e, {
     onStart() {
+      lp.cancel()
+      if (lp.fired()) return
       begin()
       patch((d) => {
         let z = maxZ(d)
@@ -179,6 +197,7 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
       set({ draggingIds: moving })
     },
     onMove(ev, dx, dy) {
+      if (lp.fired()) return
       const zoom = get().viewport.zoom
       patch((d) =>
         updateNodes(d, moving, (n) => {
@@ -191,6 +210,8 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
       if (get().dropTarget !== dropTarget) set({ dropTarget })
     },
     onEnd(_ev, started) {
+      lp.cancel()
+      if (lp.fired()) return
       if (!started) {
         if (!additive && wasSelected && next.length > 1) select([id])
         return
@@ -235,7 +256,10 @@ export function onRowPointerDown(e: React.PointerEvent, id: string) {
   if (e.button !== 0) return
   e.stopPropagation()
   closeMenu()
-  const additive = e.shiftKey || e.metaKey
+  const lp = longPress(e, (x, y) => showNodeMenu(fakeMouse(x, y), id))
+  window.addEventListener('pointerup', () => lp.cancel(), { once: true })
+  window.addEventListener('pointermove', () => lp.cancel(), { once: true })
+  const additive = e.shiftKey || e.metaKey || get().selectMode
   const { next, wasSelected } = nextSelection(id, additive)
   set({ selection: next, selectedLink: null })
   if (additive && wasSelected) return
@@ -494,6 +518,7 @@ export function showNodeMenu(e: React.MouseEvent, id: string) {
     }
   }
 
+  if (!many) items.push({ label: n.comments?.length ? `Commentaires (${n.comments.length})…` : 'Commenter…', action: () => set({ commentsFor: id }) })
   if (sel.every((x) => TAGGABLE.has(s.data.nodes[x]?.kind))) {
     items.push({ label: 'Étiquettes…', action: () => set({ tagPicker: sel }) })
   }

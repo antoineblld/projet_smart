@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Canvas } from './components/Canvas'
 import { ContextMenu, DragGhost, TitleBar, Toast, Toolbar, TopRight, ZoomControls, fitToContent, zoomBy } from './components/Chrome'
 import { AuthDialog, ShareDialog } from './components/CloudUI'
-import { CardEditor, Dialog, EventEditor, LabelManager, TagPicker } from './components/Dialogs'
+import { CardEditor, CommentsDialog, Dialog, EventEditor, LabelManager, TagPicker } from './components/Dialogs'
 import { SvgDefs } from './components/Icons'
 import { PreviewModal } from './components/PreviewModal'
 import { SearchPalette } from './components/SearchPalette'
@@ -25,7 +25,7 @@ import { isTypingTarget, normalizeUrl } from './utils'
 
 function modalOpen() {
   const s = useBoard.getState()
-  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor)
+  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor)
 }
 
 function useShortcuts() {
@@ -86,7 +86,7 @@ function useShortcuts() {
           useBoard.setState({ editingLinkId: s.selectedLink })
         }
       } else if (key === 'escape') {
-        useBoard.setState({ selection: [], selectedLink: null, linkDraft: null, tagFilter: null })
+        useBoard.setState({ selection: [], selectedLink: null, linkDraft: null, tagFilter: null, selectMode: false })
       }
     }
 
@@ -138,6 +138,7 @@ export default function App() {
       <PreviewModal />
       <CardEditor />
       <EventEditor />
+      <CommentsDialog />
       <ShareDialog />
       <AuthDialog />
       <TagPicker />

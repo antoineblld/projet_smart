@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { LABEL_COLORS, addLabel, deleteLabel, updateLabel } from '../boards'
 import { deleteCard, deleteEvent, findCard, moveCard, updateCard, updateEvent } from '../kanban'
-import { openMenu, showToast, toggleTag, useBoard } from '../store'
+import { addComment, deleteComment, markRead, openMenu, showToast, toggleTag, useBoard } from '../store'
 import type { CalendarEvent, KanbanCard } from '../types'
-import { displayName } from '../utils'
+import { colorFor, displayName, timeAgo } from '../utils'
 import { IconCheck, IconClose, IconPlus, IconTrash } from './Icons'
 import { cls } from './common'
 
@@ -354,6 +354,82 @@ export function EventEditor() {
         </button>
         <button className="btn primary" onClick={() => close()}>
           Fermer
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- Commentaires d'un élément ----------
+
+export function CommentsDialog() {
+  const id = useBoard((s) => s.commentsFor)
+  const node = useBoard((s) => (s.commentsFor ? s.data.nodes[s.commentsFor] : undefined))
+  const me = useBoard((s) => s.account?.id ?? 'local')
+  const [text, setText] = useState('')
+  const count = node?.comments?.length ?? 0
+
+  useEffect(() => setText(''), [id])
+  // tout ce qui est affiché (y compris ce qui arrive pendant la lecture) est lu
+  useEffect(() => {
+    if (id) markRead(id)
+  }, [id, count])
+
+  if (!id || !node) return null
+  const close = () => useBoard.setState({ commentsFor: null })
+  const send = () => {
+    if (!text.trim()) return
+    addComment(id, text)
+    setText('')
+  }
+
+  return (
+    <Modal onClose={close} className="dialog-md comments">
+      <div className="card-top">
+        <h2>Commentaires · {displayName(node)}</h2>
+        <button className="icon-btn" onClick={close} title="Fermer (Échap)">
+          <IconClose />
+        </button>
+      </div>
+      <div className="comment-list">
+        {!count && <p className="dialog-msg">Pas encore de commentaire. Écrivez le premier !</p>}
+        {node.comments?.map((c) => (
+          <div key={c.id} className="comment">
+            <span className="avatar" style={{ background: colorFor(c.authorId), width: 28, height: 28, fontSize: 12 }}>
+              {c.author.charAt(0).toUpperCase()}
+            </span>
+            <div className="comment-body">
+              <div className="comment-head">
+                <b>{c.authorId === me ? 'Vous' : c.author}</b>
+                <span>{timeAgo(c.at)}</span>
+                {c.authorId === me && (
+                  <button className="icon-btn xs" title="Supprimer" onClick={() => deleteComment(id, c.id)}>
+                    <IconTrash width={12} height={12} />
+                  </button>
+                )}
+              </div>
+              <div className="comment-text">{c.text}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="comment-new">
+        <textarea
+          className="field"
+          rows={2}
+          autoFocus
+          value={text}
+          placeholder="Écrire un commentaire…  (Entrée pour envoyer)"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              send()
+            }
+          }}
+        />
+        <button className="btn primary" onClick={send} disabled={!text.trim()}>
+          Envoyer
         </button>
       </div>
     </Modal>

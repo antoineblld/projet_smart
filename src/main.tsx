@@ -17,6 +17,9 @@ if (import.meta.env.PROD && location.hostname === 'localhost') {
   window.setInterval(ping, 60_000)
 }
 
+// Safari (iPhone/iPad) : le pincement zoome le tableau, pas toute la page
+document.addEventListener('gesturestart', (e) => e.preventDefault())
+
 async function start() {
   // Compte connecté ? (sinon tout reste sur cet appareil)
   await initCloud().catch((e) => console.error(e))
