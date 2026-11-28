@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { Canvas } from './components/Canvas'
 import { ContextMenu, DragGhost, TitleBar, Toast, Toolbar, TopRight, ZoomControls, fitToContent, zoomBy } from './components/Chrome'
-import { CardEditor, Dialog, LabelManager, TagPicker } from './components/Dialogs'
+import { AuthDialog, ShareDialog } from './components/CloudUI'
+import { CardEditor, Dialog, EventEditor, LabelManager, TagPicker } from './components/Dialogs'
 import { SvgDefs } from './components/Icons'
 import { PreviewModal } from './components/PreviewModal'
 import { SearchPalette } from './components/SearchPalette'
@@ -24,7 +25,7 @@ import { isTypingTarget, normalizeUrl } from './utils'
 
 function modalOpen() {
   const s = useBoard.getState()
-  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager)
+  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor)
 }
 
 function useShortcuts() {
@@ -136,6 +137,9 @@ export default function App() {
       <DragGhost />
       <PreviewModal />
       <CardEditor />
+      <EventEditor />
+      <ShareDialog />
+      <AuthDialog />
       <TagPicker />
       <LabelManager />
       <SearchPalette />

@@ -238,3 +238,22 @@ export const IconCalendar = (p: P) => (
   </svg>
 )
 export const IconLines = (p: P) => <svg {...base(p)}><path d="M3 5h10M3 8h10M3 11h6" /></svg>
+export const IconShare = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M8 10V2.5M5 5.2 8 2.3l3 2.9" />
+    <path d="M5.5 7.5H4a1.5 1.5 0 0 0-1.5 1.5v4A1.5 1.5 0 0 0 4 14.5h8a1.5 1.5 0 0 0 1.5-1.5V9A1.5 1.5 0 0 0 12 7.5h-1.5" />
+  </svg>
+)
+export const IconUser = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="8" cy="5.5" r="2.75" />
+    <path d="M2.75 14c.6-2.6 2.7-4.25 5.25-4.25S12.65 11.4 13.25 14" />
+  </svg>
+)
+export const IconUsers = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="6" cy="6" r="2.4" />
+    <path d="M1.75 13.5c.5-2.2 2.2-3.6 4.25-3.6s3.75 1.4 4.25 3.6" />
+    <path d="M10.5 3.9a2.3 2.3 0 0 1 0 4.3M12.2 10.2c1 .6 1.7 1.7 2 3.1" />
+  </svg>
+)

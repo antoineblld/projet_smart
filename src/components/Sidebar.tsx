@@ -5,7 +5,8 @@ import { pickFiles } from '../interactions'
 import { askText, confirmDialog, openMenu, setSidebar, useBoard } from '../store'
 import type { BoardMeta } from '../types'
 import { normalize, timeAgo } from '../utils'
-import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload } from './Icons'
+import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload, IconUsers } from './Icons'
+import { AccountSection } from './CloudUI'
 import { Chip, InlineInput, cls } from './common'
 
 function askDelete(ids: string[], titleOf: (id: string) => string) {
@@ -20,6 +21,15 @@ function askDelete(ids: string[], titleOf: (id: string) => string) {
   )
 }
 
+function askLeave(id: string, titleOf: (id: string) => string) {
+  confirmDialog(
+    `Quitter « ${titleOf(id)} » ?`,
+    'Le tableau disparaîtra de votre liste. Vous pourrez le rejoindre à nouveau avec son lien de partage.',
+    'Quitter',
+    () => deleteBoards([id]),
+  )
+}
+
 export function Sidebar() {
   const open = useBoard((s) => s.sidebarOpen)
   const boards = useBoard((s) => s.boards)
@@ -29,6 +39,7 @@ export function Sidebar() {
   const selection = useBoard((s) => s.boardSelection)
   const labels = useBoard((s) => s.labels)
   const tagFilter = useBoard((s) => s.tagFilter)
+  const me = useBoard((s) => s.account?.id)
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
   const [selecting, setSelecting] = useState(false)
@@ -76,8 +87,10 @@ export function Sidebar() {
       ])
       return
     }
+    const guest = !!(b.owner && me && b.owner !== me)
     openMenu(e.clientX, e.clientY, [
       { label: 'Ouvrir', action: () => switchBoard(b.id) },
+      ...(me ? [{ label: 'Partager…', action: () => useBoard.setState({ shareOpen: b.id }) }] : []),
       { label: 'Renommer', action: () => setRenaming(b.id) },
       { label: 'Dupliquer', action: () => duplicateBoards([b.id]) },
       { label: 'Exporter…', action: () => exportBoards([b.id]) },
@@ -89,7 +102,9 @@ export function Sidebar() {
         onPick: (icon) => setBoardIcon(b.id, icon),
       },
       'sep',
-      { label: 'Supprimer', danger: true, action: () => askDelete([b.id], titleById) },
+      guest
+        ? { label: 'Quitter ce tableau partagé', danger: true, action: () => askLeave(b.id, titleById) }
+        : { label: 'Supprimer', danger: true, action: () => askDelete([b.id], titleById) },
     ])
   }
 
@@ -163,6 +178,7 @@ export function Sidebar() {
                   <span className="sb-name">{titleOf(b)}</span>
                 )}
                 <span className="sb-meta">
+                  {(b.shared || (b.owner && me && b.owner !== me)) && <IconUsers width={11} height={11} className="sb-shared" />}
                   {(current ? currentCount : b.count) || 'Vide'}
                   {(current ? currentCount : b.count) ? ' élém.' : ''} · {timeAgo(b.updatedAt)}
                 </span>
@@ -207,6 +223,8 @@ export function Sidebar() {
         </div>
         <div className="sb-hint">Cliquez une étiquette pour la mettre en évidence sur le tableau.</div>
       </div>
+
+      <AccountSection />
 
       <div className="sb-foot">
         <button className="sb-foot-btn" onClick={() => useBoard.setState({ searchOpen: true })}>

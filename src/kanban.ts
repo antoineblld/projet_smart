@@ -1,7 +1,7 @@
 // Actions des widgets Kanban et Liste (checklist). Toutes passent par l'historique.
 
 import { commit, updateNodes, useBoard } from './store'
-import type { BoardData, ChecklistItem, ChecklistNode, KanbanCard, KanbanColumn, KanbanNode } from './types'
+import type { BoardData, CalendarEvent, CalendarNode, ChecklistItem, ChecklistNode, KanbanCard, KanbanColumn, KanbanNode } from './types'
 import { uid } from './utils'
 
 function editKanban(d: BoardData, id: string, fn: (cols: KanbanColumn[]) => KanbanColumn[]): BoardData {
@@ -118,4 +118,37 @@ export function deleteItem(id: string, itemId: string) {
 
 export function clearDone(id: string) {
   editChecklist(id, (items) => items.filter((it) => !it.done))
+}
+
+// ---------- Calendrier ----------
+
+function editCalendar(d: BoardData, id: string, fn: (events: CalendarEvent[]) => CalendarEvent[]): BoardData {
+  return updateNodes(d, [id], (n) => (n.kind === 'calendar' ? ({ ...n, events: fn(n.events) } as CalendarNode) : n))
+}
+
+export function addEvent(calendarId: string, date: string, title: string) {
+  const clean = title.trim()
+  if (!clean) return
+  commit((d) => editCalendar(d, calendarId, (ev) => [...ev, { id: uid(), title: clean, date }]))
+}
+
+export function updateEvent(calendarId: string, eventId: string, patch: Partial<CalendarEvent>) {
+  commit((d) => editCalendar(d, calendarId, (ev) => ev.map((e) => (e.id === eventId ? { ...e, ...patch } : e))))
+}
+
+export function deleteEvent(calendarId: string, eventId: string) {
+  commit((d) => editCalendar(d, calendarId, (ev) => ev.filter((e) => e.id !== eventId)))
+}
+
+/** Déplace un évènement à une autre date (éventuellement vers un autre calendrier). */
+export function moveEvent(fromId: string, eventId: string, toId: string, date: string) {
+  commit((d) => {
+    const src = d.nodes[fromId]
+    if (src?.kind !== 'calendar') return d
+    const ev = src.events.find((e) => e.id === eventId)
+    if (!ev) return d
+    if (fromId === toId) return editCalendar(d, fromId, (list) => list.map((e) => (e.id === eventId ? { ...e, date } : e)))
+    const removed = editCalendar(d, fromId, (list) => list.filter((e) => e.id !== eventId))
+    return editCalendar(removed, toId, (list) => [...list, { ...ev, date }])
+  })
 }

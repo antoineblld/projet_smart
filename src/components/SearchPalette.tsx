@@ -4,7 +4,7 @@ import { flash, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { KIND_LABEL, ancestorsOf, bodyRect, clamp, displayName, normalize, rootAncestor } from '../utils'
 import { RowIcon } from './FolderPanel'
-import { IconChecklist, IconFrame, IconKanban, IconSearch, IconText } from './Icons'
+import { IconCalendar, IconChecklist, IconFrame, IconKanban, IconSearch, IconText } from './Icons'
 import { cls } from './common'
 
 interface Entry {
@@ -38,6 +38,7 @@ async function buildIndex(): Promise<Entry[]> {
       if (n.kind === 'note' || n.kind === 'text') extra = n.text
       if (n.kind === 'bookmark') extra = n.url
       if (n.kind === 'checklist') extra = n.items.map((i) => i.text).join(' ')
+      if (n.kind === 'calendar') extra = n.events.map((e) => e.title).join(' ')
       const title = displayName(n)
       out.push({ key: n.id, boardId: b.id, boardIcon: b.icon, nodeId: n.id, title, sub, hay: normalize(`${title} ${extra}`), node: n, type: 'node' })
       if (n.kind === 'kanban')
@@ -91,6 +92,7 @@ function EntryIcon({ e }: { e: Entry }) {
   if (n.kind === 'checklist') return <IconChecklist width={15} height={15} />
   if (n.kind === 'frame') return <IconFrame width={15} height={15} />
   if (n.kind === 'text') return <IconText width={15} height={15} />
+  if (n.kind === 'calendar') return <IconCalendar width={15} height={15} />
   return <RowIcon node={n} />
 }
 

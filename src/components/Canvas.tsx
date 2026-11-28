@@ -5,6 +5,8 @@ import { hitTest, showCanvasMenu, trackPointer } from '../interactions'
 import { closeMenu, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodyRect, rectsIntersect, screenToWorld, zoomAround } from '../utils'
+import { sendCursor } from '../cloud'
+import { Cursors } from './CloudUI'
 import { LinksLayer } from './LinksLayer'
 import { NodeView } from './NodeView'
 import { FilterContext, cls } from './common'
@@ -37,6 +39,7 @@ function computeMatches(nodes: Record<string, BoardNode>, tag: string | null) {
     const hit =
       n.tags?.includes(tag) ||
       (n.kind === 'kanban' && n.columns.some((c) => c.cards.some((k) => k.labels.includes(tag)))) ||
+      n.kind === 'calendar' ||
       n.kind === 'frame' ||
       n.kind === 'text'
     if (!hit) continue
@@ -172,6 +175,12 @@ export function Canvas() {
         className={cls('canvas', { panning, 'file-over': fileOver })}
         style={dotsStyle(viewport.x, viewport.y, viewport.zoom)}
         onPointerDown={onPointerDown}
+        onPointerMove={(e) => {
+          if (!useBoard.getState().account) return
+          const w = screenToWorld(useBoard.getState().viewport, e.clientX, e.clientY)
+          sendCursor(Math.round(w.x), Math.round(w.y))
+        }}
+        onPointerLeave={() => useBoard.getState().account && sendCursor(null, null)}
         onContextMenu={showCanvasMenu}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
@@ -183,6 +192,7 @@ export function Canvas() {
             <NodeView key={id} id={id} />
           ))}
         </div>
+        <Cursors />
         {marquee && (
           <div
             className="marquee"

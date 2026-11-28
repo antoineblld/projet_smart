@@ -1,4 +1,4 @@
-export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text'
+export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text' | 'calendar'
 
 interface BaseNode {
   id: string
@@ -93,7 +93,23 @@ export interface TextNode extends BaseNode {
   size: TextSize
 }
 
-export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode
+export interface CalendarEvent {
+  id: string
+  title: string
+  /** AAAA-MM-JJ */
+  date: string
+  /** HH:MM */
+  time?: string
+  /** id d'étiquette (couleur) */
+  label?: string
+}
+
+export interface CalendarNode extends BaseNode {
+  kind: 'calendar'
+  events: CalendarEvent[]
+}
+
+export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode | CalendarNode
 
 export interface Link {
   id: string
@@ -139,4 +155,10 @@ export interface BoardMeta {
   createdAt: number
   updatedAt: number
   count: number
+  /** enregistré en ligne (compte connecté) */
+  cloud?: boolean
+  /** id du propriétaire (tableaux partagés) */
+  owner?: string
+  /** un lien de partage existe */
+  shared?: boolean
 }

@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { loadApp } from './boards'
+import { initCloud, startSync } from './cloud'
 import { useBoard } from './store'
 import './styles.css'
 import './extra.css'
@@ -16,10 +17,16 @@ if (import.meta.env.PROD && location.hostname === 'localhost') {
   window.setInterval(ping, 60_000)
 }
 
-loadApp().then(() => {
+async function start() {
+  // Compte connecté ? (sinon tout reste sur cet appareil)
+  await initCloud().catch((e) => console.error(e))
+  await loadApp()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
   )
-})
+  startSync()
+}
+
+start()

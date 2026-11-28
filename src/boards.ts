@@ -5,9 +5,20 @@ import { emptyBoard, showToast, useBoard } from './store'
 import type { BoardData, BoardMeta, Label, Viewport } from './types'
 import { uid } from './utils'
 
-const INDEX_KEY = 'boards-index'
+export const INDEX_KEY = 'boards-index'
 const LABELS_KEY = 'labels'
-const boardKey = (id: string) => `board:${id}`
+export const boardKey = (id: string) => `board:${id}`
+
+/** Identifiant unique (aussi entre utilisateurs, pour la version en ligne) */
+export const newBoardId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : uid() + uid())
+
+/** Points d'accroche pour la synchronisation en ligne (remplis par cloud.ts une fois connecté). */
+export const boardHooks: {
+  created?: (meta: BoardMeta) => void
+  metaChanged?: (meta: BoardMeta, changes: { title?: string; icon?: string }) => void
+  deleted?: (metas: BoardMeta[]) => Promise<void>
+  opened?: (id: string) => void
+} = {}
 
 export interface BoardRecord {
   data: BoardData
@@ -15,7 +26,7 @@ export interface BoardRecord {
   expanded: Record<string, boolean>
 }
 
-interface IndexRecord {
+export interface IndexRecord {
   boards: BoardMeta[]
   currentId: string
 }
@@ -35,7 +46,7 @@ export const BOARD_ICONS = ['📋', '📁', '💡', '🎯', '🚀', '📚', '�
 
 const get = useBoard.getState
 const set = useBoard.setState
-const defaultViewport = (): Viewport => ({ x: 80, y: 90, zoom: 1 })
+export const defaultViewport = (): Viewport => ({ x: 80, y: 90, zoom: 1 })
 
 let boardTimer: number | undefined
 let indexTimer: number | undefined
@@ -59,12 +70,12 @@ function saveIndexSoon() {
 }
 
 /** Enregistre tout de suite le tableau ouvert (s'il a changé). */
-export function flushBoard() {
+export function flushBoard(): Promise<unknown> {
   window.clearTimeout(boardTimer)
-  if (!dirty) return
+  if (!dirty) return Promise.resolve()
   dirty = false
   const s = get()
-  kvSet(boardKey(s.boardId), snapshot()).catch((e) => console.error('Tableau non enregistré', e))
+  const saving = kvSet(boardKey(s.boardId), snapshot()).catch((e) => console.error('Tableau non enregistré', e))
   if (dataChanged) {
     dataChanged = false
     set({
@@ -73,6 +84,7 @@ export function flushBoard() {
       ),
     })
   }
+  return saving
 }
 
 function startAutosave() {
@@ -181,12 +193,15 @@ export async function switchBoard(id: string) {
     tagFilter: null,
     sizes: {},
     menu: null,
+    cursors: {},
+    peers: [],
   })
   saveIndexSoon()
+  boardHooks.opened?.(id)
 }
 
 export async function createBoard(title = '', icon?: string) {
-  const id = uid()
+  const id = newBoardId()
   const now = Date.now()
   const used = new Set(get().boards.map((b) => b.icon))
   const meta: BoardMeta = {
@@ -199,6 +214,7 @@ export async function createBoard(title = '', icon?: string) {
   }
   await kvSet(boardKey(id), { data: emptyBoard(title), viewport: defaultViewport(), expanded: {} })
   set((s) => ({ boards: [...s.boards, meta] }))
+  boardHooks.created?.(meta)
   await switchBoard(id)
   return id
 }
@@ -212,10 +228,14 @@ export async function renameBoard(id: string, title: string) {
     if (rec) await kvSet(boardKey(id), { ...rec, data: { ...rec.data, title: clean } })
   }
   set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, title: clean } : b)) }))
+  const meta = get().boards.find((b) => b.id === id)
+  if (meta && id !== get().boardId) boardHooks.metaChanged?.(meta, { title: clean })
 }
 
 export function setBoardIcon(id: string, icon: string) {
   set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, icon } : b)) }))
+  const meta = get().boards.find((b) => b.id === id)
+  if (meta) boardHooks.metaChanged?.(meta, { icon })
 }
 
 export function moveBoard(id: string, toIndex: number) {
@@ -236,11 +256,11 @@ export async function duplicateBoards(ids: string[]) {
     const rec = await loadBoardRecord(id)
     const meta = get().boards.find((b) => b.id === id)
     if (!rec || !meta) continue
-    const newId = uid()
+    const newId = newBoardId()
     const title = `${rec.data.title || 'Sans titre'} (copie)`
     // Les fichiers sont partagés : pas besoin de les recopier
     await kvSet(boardKey(newId), { ...rec, data: { ...rec.data, title } })
-    created.push({ src: id, meta: { ...meta, id: newId, title, createdAt: now, updatedAt: now } })
+    created.push({ src: id, meta: { ...meta, id: newId, title, createdAt: now, updatedAt: now, cloud: false, owner: undefined, shared: false } })
   }
   set((s) => {
     const list = [...s.boards]
@@ -250,10 +270,18 @@ export async function duplicateBoards(ids: string[]) {
     }
     return { boards: list, boardSelection: created.map((c) => c.meta.id) }
   })
+  created.forEach((c) => boardHooks.created?.(c.meta))
   showToast(created.length === 1 ? 'Tableau dupliqué' : `${created.length} tableaux dupliqués`)
 }
 
 export async function deleteBoards(ids: string[]) {
+  await boardHooks.deleted?.(get().boards.filter((b) => ids.includes(b.id)))
+  await removeBoardsLocally(ids)
+  showToast(ids.length === 1 ? 'Tableau supprimé' : `${ids.length} tableaux supprimés`)
+}
+
+/** Retire des tableaux de cet appareil (sans toucher à la version en ligne). */
+export async function removeBoardsLocally(ids: string[]) {
   const s = get()
   const remaining = s.boards.filter((b) => !ids.includes(b.id))
   await Promise.all(ids.map((id) => kvDelete(boardKey(id))))
@@ -272,7 +300,6 @@ export async function deleteBoards(ids: string[]) {
     set({ boards: remaining, boardSelection: [] })
   }
   saveIndexSoon()
-  showToast(ids.length === 1 ? 'Tableau supprimé' : `${ids.length} tableaux supprimés`)
   window.setTimeout(() => collectGarbage().catch(() => {}), 500)
 }
 
@@ -280,11 +307,12 @@ export async function deleteBoards(ids: string[]) {
 export async function addBoards(records: { meta: Omit<BoardMeta, 'id'>; record: BoardRecord }[]) {
   const metas: BoardMeta[] = []
   for (const { meta, record } of records) {
-    const id = uid()
+    const id = newBoardId()
     await kvSet(boardKey(id), record)
-    metas.push({ ...meta, id })
+    metas.push({ ...meta, id, cloud: false, owner: undefined, shared: false })
   }
   set((s) => ({ boards: [...s.boards, ...metas] }))
+  metas.forEach((m) => boardHooks.created?.(m))
   if (metas[0]) await switchBoard(metas[0].id)
 }
 

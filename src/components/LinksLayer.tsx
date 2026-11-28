@@ -108,6 +108,7 @@ export function LinksLayer() {
                 onContextMenu={(e) => showLinkMenu(e, l.id)}
               />
               <path className="link-line" d={d} markerEnd={`url(#${sel ? 'arrow-sel' : 'arrow'})`} />
+              <path className="link-flow" d={d} />
             </g>
           )
         })}

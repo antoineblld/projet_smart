@@ -3,6 +3,7 @@ import type {
   BoardData,
   BoardMeta,
   BoardNode,
+  CalendarNode,
   ChecklistNode,
   FolderNode,
   FrameNode,
@@ -60,8 +61,24 @@ export interface DialogState {
   message?: string
   input?: { value: string; placeholder?: string }
   confirmLabel: string
+  cancelLabel?: string
   danger?: boolean
   onConfirm: (value: string) => void
+  onCancel?: () => void
+}
+
+export interface Account {
+  id: string
+  email: string
+  name: string
+  color: string
+}
+
+export interface Peer {
+  key: string
+  id: string
+  name: string
+  color: string
 }
 
 interface State {
@@ -98,6 +115,17 @@ interface State {
   tagPicker: string[] | null
   labelManager: boolean
   flashId: string | null
+  account: Account | null
+  sync: 'off' | 'syncing' | 'ok' | 'offline' | 'error'
+  authOpen: false | 'login' | 'signup'
+  authMessage: string | null
+  shareOpen: string | null
+  peers: Peer[]
+  cursors: Record<string, { x: number; y: number; name: string; color: string; t: number }>
+  remoteMoving: Record<string, true>
+  eventEditor: { calendarId: string; eventId: string } | null
+  calDrag: { calendarId: string; eventId?: string; card?: { kanbanId: string; cardId: string }; title: string; x: number; y: number } | null
+  calDrop: { calendarId: string; date: string } | null
 }
 
 export const emptyBoard = (title = ''): BoardData => ({ title, nodes: {}, links: {} })
@@ -144,6 +172,17 @@ export const useBoard = create<State>(() => ({
   tagPicker: null,
   labelManager: false,
   flashId: null,
+  account: null,
+  sync: 'off',
+  authOpen: false,
+  authMessage: null,
+  shareOpen: null,
+  peers: [],
+  cursors: {},
+  remoteMoving: {},
+  eventEditor: null,
+  calDrag: null,
+  calDrop: null,
 }))
 
 const get = useBoard.getState
@@ -315,6 +354,11 @@ export function createKanban(at: { x: number; y: number }) {
 export function createChecklist(at: { x: number; y: number }) {
   const node: ChecklistNode = { ...baseNode(at), kind: 'checklist', name: 'Liste', items: [] }
   return insertNode(node, true)
+}
+
+export function createCalendar(at: { x: number; y: number }) {
+  const node: CalendarNode = { ...baseNode(at), kind: 'calendar', name: 'Planning', events: [] }
+  return insertNode(node)
 }
 
 export function createFrame(at: { x: number; y: number }, w = 640, h = 400, name = 'Zone') {

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addItems, importAt } from '../interactions'
 import {
   closeMenu,
+  createCalendar,
   createChecklist,
   createFolder,
   createKanban,
@@ -17,6 +18,7 @@ import {
 } from '../store'
 import { CHECKLIST_W, ICON_H, ICON_W, NOTE_W, bodyRect, displayName, zoomAround } from '../utils'
 import {
+  IconCalendar,
   IconChecklist,
   IconClose,
   IconFit,
@@ -29,6 +31,7 @@ import {
   IconSidebar,
   IconUpload,
 } from './Icons'
+import { Presence } from './CloudUI'
 import { RowIcon } from './FolderPanel'
 import { cls } from './common'
 
@@ -97,6 +100,7 @@ export function TopRight() {
           </button>
         </span>
       )}
+      <Presence />
       <button className="search-btn" onClick={() => useBoard.setState({ searchOpen: true })}>
         <IconSearch />
         <span>Rechercher</span>
@@ -133,13 +137,17 @@ export function Toolbar() {
         <IconChecklist />
         <span>Liste</span>
       </button>
+      <button className="tool" onClick={() => createCalendar(at(840, 660))} title="Nouveau calendrier">
+        <IconCalendar />
+        <span>Calendrier</span>
+      </button>
       <button
         className="tool"
         title="Plus d'éléments"
         onClick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
           const c = center()
-          openMenu(r.left, r.top - 8, [{ heading: 'Ajouter' }, ...addItems(c, true).slice(4)], true)
+          openMenu(r.left, r.top - 8, [{ heading: 'Ajouter' }, ...addItems(c, true).slice(5)], true)
         }}
       >
         <IconPlus />
@@ -331,6 +339,13 @@ export function DragGhost() {
     return null
   })
   const cardPos = useBoard((s) => s.cardDrag)
+  const cal = useBoard((s) => s.calDrag)
+  if (cal)
+    return (
+      <div className="ghost card-ghost" style={{ left: cal.x + 10, top: cal.y + 6 }}>
+        {cal.title}
+      </div>
+    )
   if (card && cardPos)
     return (
       <div className="ghost card-ghost" style={{ left: cardPos.x + 10, top: cardPos.y + 6 }}>

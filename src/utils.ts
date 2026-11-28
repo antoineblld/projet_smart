@@ -18,6 +18,7 @@ const AUTO_DEFAULT: Partial<Record<NodeKind, Size>> = {
   kanban: { w: 780, h: 260 },
   text: { w: 220, h: 44 },
   bookmark: { w: BOOKMARK_W, h: 62 },
+  calendar: { w: 840, h: 660 },
 }
 
 /** Taille du « corps » d'un élément ; certaines sont mesurées dans le DOM (`sizes`). */
@@ -198,6 +199,8 @@ export function displayName(n: BoardNode) {
       return n.name || 'Liste'
     case 'frame':
       return n.name || 'Zone'
+    case 'calendar':
+      return n.name || 'Planning'
     default:
       return n.name
   }
@@ -212,6 +215,7 @@ export const KIND_LABEL: Record<NodeKind, string> = {
   checklist: 'Liste',
   frame: 'Zone',
   text: 'Texte',
+  calendar: 'Calendrier',
 }
 
 /** Minuscules sans accents, pour la recherche. */
@@ -310,4 +314,19 @@ export function isTypingTarget(t: EventTarget | null) {
   const el = t as HTMLElement | null
   if (!el) return false
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable
+}
+
+// ---------- Dates (calendrier) ----------
+
+export const pad2 = (n: number) => String(n).padStart(2, '0')
+
+export const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+
+export const todayIso = () => isoDate(new Date())
+
+/** Couleur stable dérivée d'un identifiant (avatars, curseurs). */
+export function colorFor(id: string) {
+  let h = 0
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return `hsl(${h % 360} 72% 50%)`
 }

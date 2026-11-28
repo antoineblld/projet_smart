@@ -5,6 +5,7 @@ import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodySize, countChildren, formatCount, isImageNode } from '../utils'
 import { FolderPanel } from './FolderPanel'
 import { FileDoc, IconChevron, MacFolder } from './Icons'
+import { CalendarBody } from './Calendar'
 import { KanbanBody } from './Kanban'
 import { BookmarkBody, ChecklistBody, FrameBody, NoteBody, TextBody } from './Widgets'
 import { RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
@@ -30,7 +31,7 @@ function NameLabel({ node, editing, sub, width }: { node: BoardNode; editing: bo
   )
 }
 
-const WIDGETS = new Set(['note', 'kanban', 'checklist', 'frame', 'text', 'bookmark'])
+const WIDGETS = new Set(['note', 'kanban', 'checklist', 'frame', 'text', 'bookmark', 'calendar'])
 
 export const NodeView = memo(function NodeView({ id }: { id: string }) {
   const node = useBoard((s) => s.data.nodes[id])
@@ -44,6 +45,7 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
   const flash = useBoard((s) => s.flashId === id)
   const count = useBoard((s) => (s.data.nodes[id]?.kind === 'folder' ? countChildren(s.data.nodes, id) : 0))
   const measured = useBoard((s) => s.sizes[id])
+  const remote = useBoard((s) => !!s.remoteMoving[id])
   const dimmed = useDimmed(id)
 
   if (!node) return null
@@ -105,6 +107,9 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
     case 'bookmark':
       content = <BookmarkBody node={node} editing={editing} />
       break
+    case 'calendar':
+      content = <CalendarBody node={node} editing={editing} />
+      break
   }
 
   return (
@@ -119,6 +124,8 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
         'link-target': isLinkTarget,
         'link-source': isLinkSource,
         expanded,
+        remote,
+        'node-new': Date.now() - node.createdAt < 1500,
       })}
       data-root-id={id}
       style={{ transform: `translate(${node.x}px, ${node.y}px)`, zIndex: z, width: size.w }}
@@ -126,7 +133,7 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
       onDoubleClick={(e) => {
         e.stopPropagation()
         if (node.kind === 'note' || node.kind === 'text') useBoard.setState({ editingId: id })
-        else if (node.kind !== 'kanban' && node.kind !== 'checklist' && node.kind !== 'frame') openItem(id)
+        else if (node.kind !== 'kanban' && node.kind !== 'checklist' && node.kind !== 'frame' && node.kind !== 'calendar') openItem(id)
       }}
       onContextMenu={(e) => showNodeMenu(e, id)}
     >

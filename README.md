@@ -8,6 +8,18 @@ Tableaux blancs infinis pour organiser dossiers, fichiers, notes, tâches et lie
 
 Chaque visiteur a ses propres tableaux, enregistrés dans son navigateur : rien n'est envoyé sur un serveur et personne ne voit les tableaux des autres. Pour passer d'un ordinateur à l'autre, utilisez l'export / import de sauvegarde.
 
+### Comptes, partage et temps réel (Supabase, gratuit)
+
+Avec un compte, les tableaux sont enregistrés en ligne (et toujours sur l'appareil, pour marcher hors connexion), les fichiers aussi (50 Mo max par fichier). Le bouton **Partager** crée un lien : toute personne connectée qui l'ouvre rejoint le tableau, et chacun voit les modifications et les curseurs des autres **en direct**.
+
+Mise en place (une fois) :
+1. Créer un projet gratuit sur https://supabase.com
+2. SQL Editor → coller et exécuter `supabase/schema.sql` (tables, règles d'accès, stockage, temps réel)
+3. Authentication → Sign In / Providers → Email : désactiver « Confirm email »
+4. Mettre le Project URL et la Publishable key dans `src/config.ts` (ou les variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_KEY`)
+
+Sans ces réglages, l'application fonctionne entièrement sur l'appareil, sans compte.
+
 ## Lancer l'application sur son Mac
 
 **Double-cliquez sur `Tableau.app`** (dans ce dossier). L'app s'ouvre dans sa propre fenêtre (Chrome) ou dans le navigateur par défaut. Si le code a changé, elle se recompile toute seule au lancement.
@@ -26,6 +38,7 @@ Les données restent sur l'ordinateur, dans le navigateur utilisé (IndexedDB). 
 | **Dossiers et fichiers** | Glisser depuis le Finder (dossiers compris). Flèche à gauche d'un dossier pour le dérouler. Glisser un élément sur un dossier pour l'y ranger, ou une ligne sur le tableau pour l'en sortir. Couleur des dossiers au clic droit |
 | **Kanban** | Colonnes et cartes, glisser-déposer des cartes. Clic sur une carte : étiquettes, échéance, description, terminé |
 | **Liste de tâches** | Cases à cocher avec barre de progression |
+| **Calendrier** | Vue mensuelle pour planifier : évènements (heure, couleur), glisser-déposer d'un jour à l'autre. Les cartes Kanban qui ont une échéance y apparaissent aussi, et les glisser change leur échéance |
 | **Zones** | Regroupent visuellement des éléments ; déplacer la zone (par son titre) déplace son contenu. Sélection multiple → clic droit → « Grouper dans une zone » |
 | **Notes, titres, liens web** | Notes colorées, grands titres, cartes de liens (coller une adresse web crée un lien) |
 | **Liens** | Glisser le rond bleu (à droite au survol) vers un autre élément. Double-clic sur un lien pour un libellé |

@@ -1,13 +1,14 @@
 import type React from 'react'
 import { getBlobUrl } from './blobs'
 import { filesToItems, importItems } from './importer'
-import { addColumn, clearDone, moveCard, openCard } from './kanban'
+import { addColumn, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
 import {
   askText,
   begin,
   closeMenu,
   commit,
   createBookmark,
+  createCalendar,
   createChecklist,
   createFolder,
   createFrame,
@@ -530,6 +531,7 @@ export function addItems(at: { x: number; y: number }, smart = false): MenuItem[
     { label: 'Note', action: () => createNote(place(NOTE_W, 100)) },
     { label: 'Kanban', action: () => createKanban(place(780, 260)) },
     { label: 'Liste de tâches', action: () => createChecklist(place(CHECKLIST_W, 150)) },
+    { label: 'Calendrier', action: () => createCalendar(place(840, 660)) },
     { label: 'Texte / titre', action: () => createText(place(300, 50)) },
     { label: 'Zone', action: () => createFrame(place(640, 400)) },
     { label: 'Lien web…', action: () => askBookmark(place(BOOKMARK_W, 62)) },
@@ -555,4 +557,45 @@ export function showLinkMenu(e: React.MouseEvent, id: string) {
     'sep',
     { label: 'Supprimer le lien', shortcut: '⌫', danger: true, action: () => deleteLink(id) },
   ])
+}
+
+// ---------- Calendrier : glisser un évènement (ou une carte à échéance) vers un autre jour ----------
+
+function calDayAt(x: number, y: number) {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('.ui-layer')) return null
+    const cell = el.closest<HTMLElement>('[data-cal-day]')
+    if (cell) return { calendarId: cell.dataset.cal!, date: cell.dataset.calDay! }
+  }
+  return null
+}
+
+export function onCalItemDown(
+  e: React.PointerEvent,
+  calendarId: string,
+  item: { eventId?: string; card?: { kanbanId: string; cardId: string }; title: string },
+) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  closeMenu()
+  trackPointer(e, {
+    onStart(ev) {
+      set({ calDrag: { calendarId, ...item, x: ev.clientX, y: ev.clientY } })
+    },
+    onMove(ev) {
+      set({ calDrag: { calendarId, ...item, x: ev.clientX, y: ev.clientY }, calDrop: calDayAt(ev.clientX, ev.clientY) })
+    },
+    onEnd(_ev, started) {
+      if (!started) {
+        if (item.eventId) set({ eventEditor: { calendarId, eventId: item.eventId } })
+        else if (item.card) openCard(item.card.kanbanId, item.card.cardId)
+        return
+      }
+      const drop = get().calDrop
+      set({ calDrag: null, calDrop: null })
+      if (!drop) return
+      if (item.eventId) moveEvent(calendarId, item.eventId, drop.calendarId, drop.date)
+      else if (item.card) updateCard(item.card.kanbanId, item.card.cardId, { due: drop.date })
+    },
+  })
 }

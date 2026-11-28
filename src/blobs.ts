@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react'
-import { blobGet } from './db'
+import { blobGet, blobPut } from './db'
 
 // Cache mémoire des fichiers et de leurs URL locales (blob:) pour les aperçus.
 const blobCache = new Map<string, Blob>()
 const urlCache = new Map<string, string>()
 const pending = new Map<string, Promise<Blob | null>>()
+
+// Quand un fichier manque sur cet appareil, on peut le récupérer en ligne (compte connecté)
+let remoteFetcher: ((id: string) => Promise<Blob | null>) | null = null
+
+export function setRemoteBlobFetcher(fn: typeof remoteFetcher) {
+  remoteFetcher = fn
+}
 
 export function rememberBlob(id: string, blob: Blob) {
   blobCache.set(id, blob)
@@ -16,7 +23,14 @@ export function getBlob(id: string): Promise<Blob | null> {
   let p = pending.get(id)
   if (!p) {
     p = blobGet(id)
-      .then((b) => {
+      .then(async (b) => {
+        if (!b && remoteFetcher) {
+          const remote = await remoteFetcher(id)
+          if (remote) {
+            b = remote
+            blobPut(id, remote).catch(() => {})
+          }
+        }
         if (b) blobCache.set(id, b)
         return b ?? null
       })

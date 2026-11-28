@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LABEL_COLORS, addLabel, deleteLabel, updateLabel } from '../boards'
-import { deleteCard, findCard, moveCard, updateCard } from '../kanban'
+import { deleteCard, deleteEvent, findCard, moveCard, updateCard, updateEvent } from '../kanban'
 import { openMenu, showToast, toggleTag, useBoard } from '../store'
-import type { KanbanCard } from '../types'
+import type { CalendarEvent, KanbanCard } from '../types'
 import { displayName } from '../utils'
 import { IconCheck, IconClose, IconPlus, IconTrash } from './Icons'
 import { cls } from './common'
@@ -31,9 +31,12 @@ export function Dialog() {
   const [value, setValue] = useState('')
   useEffect(() => setValue(d?.input?.value ?? ''), [d])
   if (!d) return null
-  const close = () => useBoard.setState({ dialog: null })
+  const close = () => {
+    useBoard.setState({ dialog: null })
+    d.onCancel?.()
+  }
   const ok = () => {
-    close()
+    useBoard.setState({ dialog: null })
     d.onConfirm(value)
   }
   return (
@@ -52,7 +55,7 @@ export function Dialog() {
       )}
       <div className="dialog-actions">
         <button className="btn" onClick={close}>
-          Annuler
+          {d.cancelLabel ?? 'Annuler'}
         </button>
         <button className={cls('btn primary', { danger: !!d.danger })} autoFocus={!d.input} onClick={ok}>
           {d.confirmLabel}
@@ -257,6 +260,94 @@ export function CardEditor() {
             close(false)
             deleteCard(ce.kanbanId, ce.cardId)
             showToast('Carte supprimée', true)
+          }}
+        >
+          <IconTrash /> Supprimer
+        </button>
+        <button className="btn primary" onClick={() => close()}>
+          Fermer
+        </button>
+      </div>
+    </Modal>
+  )
+}
+
+// ---------- Évènement du calendrier ----------
+
+export function EventEditor() {
+  const ed = useBoard((s) => s.eventEditor)
+  const cal = useBoard((s) => (s.eventEditor ? s.data.nodes[s.eventEditor.calendarId] : undefined))
+  const labels = useBoard((s) => s.labels)
+  const ev = cal?.kind === 'calendar' && ed ? cal.events.find((e) => e.id === ed.eventId) : undefined
+  const [draft, setDraft] = useState<CalendarEvent | null>(null)
+
+  useEffect(() => {
+    setDraft(ev ? { ...ev } : null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ed?.eventId])
+
+  if (!ed || !ev || !draft) return null
+
+  const close = (save = true) => {
+    useBoard.setState({ eventEditor: null })
+    if (!save) return
+    const next = { ...draft, title: draft.title.trim() || ev.title, date: draft.date || ev.date }
+    if (JSON.stringify(next) !== JSON.stringify(ev)) updateEvent(ed.calendarId, ev.id, next)
+  }
+
+  return (
+    <Modal onClose={() => close()} className="dialog-sm">
+      <div className="card-top">
+        <span className="card-label">Évènement</span>
+        <button className="icon-btn" onClick={() => close()} title="Fermer (Échap)">
+          <IconClose />
+        </button>
+      </div>
+      <input
+        className="card-title-input"
+        value={draft.title}
+        placeholder="Titre"
+        autoFocus
+        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+        onKeyDown={(e) => e.key === 'Enter' && close()}
+      />
+      <div className="card-row">
+        <label className="card-field">
+          <span className="card-label">Date</span>
+          <input className="field" type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+        </label>
+        <label className="card-field">
+          <span className="card-label">Heure</span>
+          <input
+            className="field"
+            type="time"
+            value={draft.time ?? ''}
+            onChange={(e) => setDraft({ ...draft, time: e.target.value || undefined })}
+          />
+        </label>
+      </div>
+      <div className="card-field">
+        <span className="card-label">Couleur / étiquette</span>
+        <div className="card-chips">
+          {labels.map((l) => (
+            <button
+              key={l.id}
+              className={cls('chip clickable', { active: draft.label === l.id, off: draft.label !== l.id })}
+              style={{ ['--c' as string]: l.color }}
+              onClick={() => setDraft({ ...draft, label: draft.label === l.id ? undefined : l.id })}
+            >
+              {l.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="dialog-actions spread">
+        <button
+          className="btn subtle danger-text"
+          onClick={() => {
+            close(false)
+            deleteEvent(ed.calendarId, ev.id)
+            showToast('Évènement supprimé', true)
           }}
         >
           <IconTrash /> Supprimer
