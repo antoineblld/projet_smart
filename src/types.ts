@@ -194,4 +194,6 @@ export interface BoardMeta {
   owner?: string
   /** un lien de partage existe */
   shared?: boolean
+  /** tableaux posés dans celui-ci (tuiles « Tableau ») → date de la première tuile : l'arborescence du menu */
+  links?: Record<string, number>
 }

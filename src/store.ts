@@ -159,7 +159,7 @@ export interface StorageInfo {
 
 export type Theme = 'dark' | 'light' | 'auto'
 
-function readPref<T>(key: string, fallback: T): T {
+export function readPref<T>(key: string, fallback: T): T {
   try {
     const v = localStorage.getItem(key)
     return v === null ? fallback : (JSON.parse(v) as T)

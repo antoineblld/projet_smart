@@ -1,14 +1,45 @@
-import { useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { exportBoards, importBackup } from '../backup'
+import { buildBoardTree, type TreeRow } from '../boardTree'
 import { BOARD_ICONS, createBoard, deleteBoards, duplicateBoards, renameBoard, setBoardIcon, switchBoard } from '../boards'
 import { boardJustDragged, onBoardRowPointerDown, pickFiles, placeBoardLink } from '../interactions'
-import { askText, confirmDialog, openMenu, setSidebar, useBoard } from '../store'
-import type { BoardMeta } from '../types'
-import { normalize, timeAgo } from '../utils'
-import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload, IconUsers, IconGear } from './Icons'
+import { askText, confirmDialog, openMenu, readPref, setSidebar, useBoard, writePref } from '../store'
+import type { BoardData, BoardMeta } from '../types'
+import { boardLinksOf, normalize, timeAgo } from '../utils'
+import {
+  IconCheck,
+  IconChevron,
+  IconClose,
+  IconCopy,
+  IconDownload,
+  IconPlus,
+  IconSearch,
+  IconSidebar,
+  IconTrash,
+  IconUpload,
+  IconUsers,
+  IconGear,
+} from './Icons'
 import { AccountSection } from './CloudUI'
 import { StorageGauge } from './Storage'
-import { Chip, InlineInput, cls } from './common'
+import { Chip, Collapse, InlineInput, cls } from './common'
+
+/** Tableaux repliés dans l'arborescence (préférence de cet appareil) */
+const COLLAPSED_KEY = 'tableau:sb-collapsed'
+/** Décalage par niveau de l'arborescence */
+const INDENT = 16
+
+let memoData: BoardData | null = null
+let memoLinks: Record<string, number> = {}
+/** Raccourcis du tableau ouvert, recalculés seulement quand son contenu change */
+function liveLinks(d: BoardData) {
+  if (d !== memoData) {
+    memoData = d
+    memoLinks = boardLinksOf(d)
+  }
+  return memoLinks
+}
 
 function askDelete(ids: string[], titleOf: (id: string) => string) {
   const one = ids.length === 1
@@ -41,23 +72,73 @@ export function Sidebar() {
   const labels = useBoard((s) => s.labels)
   const tagFilter = useBoard((s) => s.tagFilter)
   const me = useBoard((s) => s.account?.id)
+  const trail = useBoard((s) => s.boardTrail)
+  const currentLinks = useBoard(useShallow((s) => liveLinks(s.data)))
   const [query, setQuery] = useState('')
+  /** ligne en cours de renommage (chemin dans l'arborescence) */
   const [renaming, setRenaming] = useState<string | null>(null)
   const [selecting, setSelecting] = useState(false)
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(readPref<string[]>(COLLAPSED_KEY, [])))
   const anchor = useRef<string | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  const titleOf = (b: BoardMeta) => (b.id === boardId ? currentTitle : b.title) || 'Sans titre'
+  const tree = useMemo(
+    () => buildBoardTree(boards, (b) => (b.id === boardId ? currentLinks : (b.links ?? {})), titleOf),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boards, boardId, currentLinks, currentTitle],
+  )
+  // Ligne du tableau ouvert : celle du chemin suivi (‹ retour), sinon sa place principale
+  const exactKey = [...trail, boardId].join('/')
+  const currentKey = tree.byKey.has(exactKey) ? exactKey : tree.primaryKey.get(boardId)
+
+  const saveCollapsed = (next: Set<string>) => {
+    setCollapsed(next)
+    writePref(COLLAPSED_KEY, [...next])
+  }
+  const toggle = (id: string) => {
+    const next = new Set(collapsed)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    saveCollapsed(next)
+  }
+
+  // Le tableau ouvert est toujours visible : on déplie ce qui le contient, puis on le fait défiler à l'écran
+  useEffect(() => {
+    if (!open || !currentKey) return
+    const row = tree.byKey.get(currentKey)
+    const hidden = row?.path.filter((p) => collapsed.has(p)) ?? []
+    if (hidden.length) {
+      const next = new Set(collapsed)
+      hidden.forEach((p) => next.delete(p))
+      saveCollapsed(next)
+    }
+    const t = window.setTimeout(
+      () => listRef.current?.querySelector('.sb-row.current')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+      hidden.length ? 380 : 60,
+    )
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, currentKey])
 
   if (!open) return null
 
-  const titleOf = (b: BoardMeta) => (b.id === boardId ? currentTitle : b.title) || 'Sans titre'
+  const byId = new Map(boards.map((b) => [b.id, b]))
   const titleById = (id: string) => {
-    const b = boards.find((x) => x.id === id)
+    const b = byId.get(id)
     return b ? titleOf(b) : ''
   }
-  const list = boards.filter((b) => normalize(titleOf(b)).includes(normalize(query.trim())))
+  const q = normalize(query.trim())
+  const searching = q.length > 0
+  const matches = searching ? boards.filter((b) => normalize(titleOf(b)).includes(q)) : []
+  /** ordre affiché (pour la sélection Maj + clic) */
+  const visibleIds = searching
+    ? matches.map((b) => b.id)
+    : [...new Set(tree.rows.filter((r) => !r.path.some((p) => collapsed.has(p))).map((r) => r.id))]
   const multi = selecting || selection.length > 0
   const setSelection = (ids: string[]) => useBoard.setState({ boardSelection: ids })
 
-  const onRowClick = (e: React.MouseEvent, id: string) => {
+  const onRowClick = (e: React.MouseEvent, id: string, path: string[]) => {
     if (boardJustDragged()) return
     if (e.metaKey || e.ctrlKey || (multi && !e.shiftKey)) {
       setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id])
@@ -65,7 +146,7 @@ export function Sidebar() {
       return
     }
     if (e.shiftKey) {
-      const ids = list.map((b) => b.id)
+      const ids = visibleIds
       const a = ids.indexOf(anchor.current ?? boardId)
       const b = ids.indexOf(id)
       const [from, to] = a < b ? [a, b] : [b, a]
@@ -73,11 +154,12 @@ export function Sidebar() {
       return
     }
     anchor.current = id
-    switchBoard(id)
+    // Ouvert depuis l'arborescence : le bouton ‹ remonte au tableau qui le contient
+    switchBoard(id, { trail: path })
     if (window.innerWidth < 760) setSidebar(false)
   }
 
-  const rowMenu = (e: React.MouseEvent, b: BoardMeta) => {
+  const rowMenu = (e: React.MouseEvent, b: BoardMeta, rowKey: string) => {
     e.preventDefault()
     const ids = selection.includes(b.id) && selection.length > 1 ? selection : [b.id]
     if (ids.length > 1) {
@@ -105,7 +187,7 @@ export function Sidebar() {
           ]
         : []),
       ...(me ? [{ label: 'Partager…', action: () => useBoard.setState({ shareOpen: b.id }) }] : []),
-      { label: 'Renommer', action: () => setRenaming(b.id) },
+      { label: 'Renommer', action: () => setRenaming(rowKey) },
       { label: 'Dupliquer', action: () => duplicateBoards([b.id]) },
       { label: 'Exporter…', action: () => exportBoards([b.id]) },
       'sep',
@@ -141,6 +223,95 @@ export function Sidebar() {
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', stopSwipe)
     window.addEventListener('pointercancel', stopSwipe)
+  }
+
+  const renderRow = (b: BoardMeta, row: { key: string; path: string[]; kids: number; open: boolean; current: boolean }) => {
+    const { key, path, current } = row
+    const depth = path.length
+    const checked = selection.includes(b.id)
+    const count = b.id === boardId ? currentCount : b.count
+    // En recherche (liste à plat) : on rappelle où le tableau est rangé
+    const parent = searching ? tree.parents.get(b.id)?.[0] : undefined
+    return (
+      <div
+        key={key}
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={current}
+        aria-expanded={row.kids ? row.open : undefined}
+        className={cls('sb-row', { current, checked })}
+        onClick={(e) => renaming !== key && onRowClick(e, b.id, path)}
+        onPointerDown={(e) => renaming !== key && b.id !== boardId && onBoardRowPointerDown(e, b.id)}
+        title={b.id === boardId ? undefined : 'Glissez sur le tableau pour y poser un raccourci'}
+        onDoubleClick={() => setRenaming(key)}
+        onContextMenu={(e) => rowMenu(e, b, key)}
+      >
+        {multi && <span className={cls('sb-check', { on: checked })}>{checked && <IconCheck width={11} height={11} strokeWidth={2.4} />}</span>}
+        {!searching &&
+          tree.nested &&
+          (row.kids ? (
+            <button
+              className={cls('sb-chev', { open: row.open })}
+              style={depth ? { marginLeft: depth * INDENT } : undefined}
+              aria-label={row.open ? 'Replier' : 'Déplier'}
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggle(b.id)
+              }}
+            >
+              <IconChevron width={11} height={11} strokeWidth={2.2} />
+            </button>
+          ) : (
+            <span className="sb-chev-space" style={depth ? { marginLeft: depth * INDENT } : undefined} />
+          ))}
+        <span className="sb-icon">{b.icon}</span>
+        <span className="sb-text">
+          {renaming === key ? (
+            <InlineInput
+              value={titleOf(b) === 'Sans titre' ? '' : titleOf(b)}
+              placeholder="Nom du tableau"
+              className="sb-rename"
+              onDone={(v) => {
+                setRenaming(null)
+                if (v !== null) renameBoard(b.id, v)
+              }}
+            />
+          ) : (
+            <span className="sb-name">{titleOf(b)}</span>
+          )}
+          <span className="sb-meta">
+            {(b.shared || (b.owner && me && b.owner !== me)) && <IconUsers width={11} height={11} className="sb-shared" />}
+            {parent && <span className="sb-in">dans {titleById(parent)} · </span>}
+            {count || 'Vide'}
+            {count ? ' élém.' : ''} · {timeAgo(b.updatedAt)}
+          </span>
+        </span>
+      </div>
+    )
+  }
+
+  /** Un tableau et, dessous, ceux qu'il contient (dépliables) */
+  const renderBranch = (row: TreeRow): React.ReactNode => {
+    const b = byId.get(row.id)
+    if (!b) return null
+    const open = row.kids.length > 0 && !collapsed.has(row.id)
+    return (
+      <Fragment key={row.key}>
+        {renderRow(b, { key: row.key, path: row.path, kids: row.kids.length, open, current: row.key === currentKey })}
+        {row.kids.length > 0 && (
+          <Collapse open={open}>
+            <div className="sb-kids" role="group" style={{ '--depth': row.path.length } as React.CSSProperties}>
+              {row.kids.map((c) => {
+                const child = tree.byKey.get(`${row.key}/${c}`)
+                return child ? renderBranch(child) : null
+              })}
+            </div>
+          </Collapse>
+        )}
+      </Fragment>
+    )
   }
 
   return (
@@ -187,48 +358,9 @@ export function Sidebar() {
         )}
       </label>
 
-      <div className="sb-list" role="listbox" aria-multiselectable>
-        {list.map((b) => {
-          const current = b.id === boardId
-          const checked = selection.includes(b.id)
-          return (
-            <div
-              key={b.id}
-              role="option"
-              aria-selected={current}
-              className={cls('sb-row', { current, checked })}
-              onClick={(e) => renaming !== b.id && onRowClick(e, b.id)}
-              onPointerDown={(e) => renaming !== b.id && !current && onBoardRowPointerDown(e, b.id)}
-              title={current ? undefined : 'Glissez sur le tableau pour y poser un raccourci'}
-              onDoubleClick={() => setRenaming(b.id)}
-              onContextMenu={(e) => rowMenu(e, b)}
-            >
-              {multi && <span className={cls('sb-check', { on: checked })}>{checked && <IconCheck width={11} height={11} strokeWidth={2.4} />}</span>}
-              <span className="sb-icon">{b.icon}</span>
-              <span className="sb-text">
-                {renaming === b.id ? (
-                  <InlineInput
-                    value={titleOf(b) === 'Sans titre' ? '' : titleOf(b)}
-                    placeholder="Nom du tableau"
-                    className="sb-rename"
-                    onDone={(v) => {
-                      setRenaming(null)
-                      if (v !== null) renameBoard(b.id, v)
-                    }}
-                  />
-                ) : (
-                  <span className="sb-name">{titleOf(b)}</span>
-                )}
-                <span className="sb-meta">
-                  {(b.shared || (b.owner && me && b.owner !== me)) && <IconUsers width={11} height={11} className="sb-shared" />}
-                  {(current ? currentCount : b.count) || 'Vide'}
-                  {(current ? currentCount : b.count) ? ' élém.' : ''} · {timeAgo(b.updatedAt)}
-                </span>
-              </span>
-            </div>
-          )
-        })}
-        {!list.length && <div className="sb-empty">Aucun tableau ne correspond.</div>}
+      <div ref={listRef} className={cls('sb-list', { selecting: multi })} role="tree" aria-multiselectable>
+        {searching ? matches.map((b) => renderRow(b, { key: b.id, path: [], kids: 0, open: false, current: b.id === boardId })) : tree.rows.filter((r) => !r.path.length).map(renderBranch)}
+        {searching && !matches.length && <div className="sb-empty">Aucun tableau ne correspond.</div>}
       </div>
 
       {multi && (

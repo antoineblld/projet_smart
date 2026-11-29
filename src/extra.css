@@ -4114,3 +4114,83 @@ body {
 .sb-row:not(.current):active {
   cursor: grabbing;
 }
+
+/* ---------- Arborescence des tableaux (menu latéral) ---------- */
+
+.sb-chev,
+.sb-chev-space {
+  flex: none;
+  width: 16px;
+  margin-right: -4px;
+}
+
+.sb-chev {
+  position: relative;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+/* zone de clic plus large que la flèche (au doigt) */
+.sb-chev::after {
+  content: '';
+  position: absolute;
+  inset: -7px -5px;
+}
+
+.sb-chev:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.sb-chev svg {
+  transition: transform 0.32s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.sb-chev.open svg {
+  transform: rotate(90deg);
+}
+
+.sb-row.current .sb-chev {
+  color: var(--accent);
+}
+
+/* Trait discret qui relie un tableau à ceux qu'il contient */
+.sb-kids {
+  position: relative;
+}
+
+.sb-kids::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 8px;
+  left: calc(15.5px + var(--depth, 0) * 16px);
+  width: 1px;
+  border-radius: 1px;
+  background: var(--border-strong);
+  pointer-events: none;
+}
+
+/* mode « Sélectionner » : les cases restent à gauche, l'arbre se décale après elles */
+.sb-list.selecting .sb-kids::before {
+  left: calc(15.5px + 26px + var(--depth, 0) * 16px);
+}
+
+.sb-in {
+  color: var(--muted);
+}
+
+/* Une seule ligne sous le nom, même avec « dans Travail · … » */
+.sb-meta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

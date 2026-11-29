@@ -3,7 +3,7 @@
 import { blobDelete, blobKeys, kvDelete, kvGet, kvSet } from './db'
 import { emptyBoard, showToast, useBoard } from './store'
 import type { BoardData, BoardMeta, Label, Viewport } from './types'
-import { uid } from './utils'
+import { boardLinksOf, sameLinks, uid } from './utils'
 
 export const INDEX_KEY = 'boards-index'
 const LABELS_KEY = 'labels'
@@ -86,15 +86,50 @@ export function flushBoard(): Promise<unknown> {
     dataChanged = false
     set({
       boards: s.boards.map((b) =>
-        b.id === s.boardId ? { ...b, title: s.data.title, updatedAt: Date.now(), count: Object.keys(s.data.nodes).length } : b,
+        b.id === s.boardId
+          ? { ...b, title: s.data.title, updatedAt: Date.now(), count: Object.keys(s.data.nodes).length, links: boardLinksOf(s.data) }
+          : b,
       ),
     })
   }
   return saving
 }
 
+/** Copies en ligne des autres tableaux mises à jour : leurs raccourcis aussi (arborescence du menu). */
+type OtherBoards = Record<string, { title: string; data: BoardData }>
+
+function linksFromOtherBoards(next: OtherBoards, prev: OtherBoards) {
+  const s = get()
+  let changed = false
+  const boards = s.boards.map((b) => {
+    const o = next[b.id]
+    if (!o || o === prev[b.id] || b.id === s.boardId) return b
+    const links = boardLinksOf(o.data)
+    if (sameLinks(links, b.links)) return b
+    changed = true
+    return { ...b, links }
+  })
+  if (changed) set({ boards })
+}
+
+/** Tableaux dont on ne connaît pas encore les raccourcis (version précédente, autre appareil…). */
+async function fillMissingLinks() {
+  const found = new Map<string, Record<string, number>>()
+  for (const b of get().boards) {
+    if (b.links) continue
+    const s = get()
+    const data = b.id === s.boardId ? s.data : (s.otherBoards[b.id]?.data ?? (await kvGet<BoardRecord>(boardKey(b.id)))?.data)
+    if (data) found.set(b.id, boardLinksOf(data))
+  }
+  if (found.size) set((s) => ({ boards: s.boards.map((b) => (!b.links && found.has(b.id) ? { ...b, links: found.get(b.id) } : b)) }))
+}
+
 function startAutosave() {
   useBoard.subscribe((s, prev) => {
+    if (s.loaded && s.otherBoards !== prev.otherBoards) {
+      const [next, before] = [s.otherBoards, prev.otherBoards]
+      queueMicrotask(() => linksFromOtherBoards(next, before))
+    }
     if (!s.loaded || s.boardId !== prev.boardId) return
     if (s.data !== prev.data || s.viewport !== prev.viewport || s.expanded !== prev.expanded) {
       dirty = true
@@ -173,6 +208,7 @@ export async function loadApp() {
   }
   set({ loaded: true })
   startAutosave()
+  fillMissingLinks().catch(() => {})
 }
 
 // ---------- Actions sur les tableaux ----------
@@ -197,7 +233,13 @@ async function doSwitchBoard(id: string, opts: { trail?: string[] }) {
   flushBoard()
   const rec = await kvGet<BoardRecord>(boardKey(id))
   const meta = get().boards.find((b) => b.id === id)
+  // La copie en ligne du tableau qu'on quitte reprend ses dernières modifications
+  const leaving = get()
+  const otherBoards = leaving.otherBoards[leaving.boardId]
+    ? { ...leaving.otherBoards, [leaving.boardId]: { title: leaving.data.title, data: leaving.data } }
+    : leaving.otherBoards
   set({
+    otherBoards,
     boardId: id,
     data: rec?.data ?? emptyBoard(meta?.title ?? ''),
     viewport: rec?.viewport ?? defaultViewport(),

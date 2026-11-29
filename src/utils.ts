@@ -169,6 +169,25 @@ export const BOXABLE = new Set<NodeKind>(['folder', 'file', 'note', 'bookmark', 
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
 
+/** Ordre alphabétique « naturel » (Projet 2 avant Projet 10, sans tenir compte des accents) */
+export const compareText = (a: string, b: string) => collator.compare(a, b)
+
+/** Tableaux vers lesquels ce tableau a des raccourcis (même rangés dans un dossier) → date de la première tuile. */
+export function boardLinksOf(d: BoardData): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const id in d.nodes) {
+    const n = d.nodes[id]
+    if (n.kind === 'boardlink') out[n.boardId] = Math.min(out[n.boardId] ?? Infinity, n.createdAt || 0)
+  }
+  return out
+}
+
+export function sameLinks(a: Record<string, number> | undefined, b: Record<string, number> | undefined) {
+  if (!a || !b) return false
+  const ka = Object.keys(a)
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k])
+}
+
 export function sortForList(a: BoardNode, b: BoardNode) {
   if ((a.kind === 'folder') !== (b.kind === 'folder')) return a.kind === 'folder' ? -1 : 1
   return collator.compare(displayName(a), displayName(b))
