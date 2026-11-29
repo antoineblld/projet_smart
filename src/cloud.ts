@@ -678,7 +678,32 @@ function randomCode() {
   return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-export const shareUrl = (code: string) => `${location.origin}${location.pathname}#rejoindre=${code}`
+/** Adresse publique : un lien créé dans l'app du Mac (localhost) doit marcher chez les autres */
+const PUBLIC_URL = 'https://antoineblld.github.io/projet_smart/'
+const onThisMacOnly = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+
+export const shareUrl = (code: string) => `${onThisMacOnly ? PUBLIC_URL : location.origin + location.pathname}#rejoindre=${code}`
+
+/** Code d'un lien de partage collé (le lien entier, ou le code seul) */
+export function shareCodeOf(text: string): string | null {
+  const t = text.trim()
+  const m = t.match(/rejoindre=([\w-]+)/)
+  if (m) return m[1]
+  return /^[\w-]{16,}$/.test(t) ? t : null
+}
+
+/** Rejoindre avec un lien collé dans l'app (installée, elle n'a pas de barre d'adresse) */
+export async function joinWithLink(text: string) {
+  const code = shareCodeOf(text)
+  if (!code) return showToast('Ce n’est pas un lien de partage de Tableau')
+  sessionStorage.setItem(JOIN_KEY, code)
+  // Pas connecté : on se connecte d'abord, le tableau est rejoint juste après
+  if (!get().account) {
+    set({ authOpen: 'login', authMessage: 'Connectez-vous (ou créez un compte) pour rejoindre le tableau partagé.' })
+    return
+  }
+  await handleJoin()
+}
 
 export async function getShareCode(boardId: string): Promise<string | null> {
   const { data } = await client()!.from('boards').select('share_code').eq('id', boardId).maybeSingle()

@@ -24,6 +24,7 @@ import {
   IconMoveInto,
 } from './Icons'
 import { AccountSection } from './CloudUI'
+import { joinWithLink } from '../cloud'
 import { StorageGauge } from './Storage'
 import { Chip, Collapse, InlineInput, cls } from './common'
 
@@ -502,6 +503,23 @@ export function Sidebar() {
           <IconSearch width={14} height={14} />
           Rechercher partout
           <kbd>⌘K</kbd>
+        </button>
+        <button
+          className="sb-foot-btn"
+          onClick={() =>
+            askText(
+              'Rejoindre un tableau partagé',
+              {
+                message: 'Collez le lien de partage qu’on vous a envoyé : le tableau s’ajoute à votre liste et vous le modifiez ensemble, en direct.',
+                placeholder: 'https://…#rejoindre=…',
+                confirmLabel: 'Rejoindre',
+              },
+              (v) => joinWithLink(v),
+            )
+          }
+        >
+          <IconUsers width={14} height={14} />
+          Rejoindre un tableau partagé…
         </button>
         <button className="sb-foot-btn" onClick={() => useBoard.setState({ settingsOpen: true })}>
           <IconGear width={14} height={14} />
