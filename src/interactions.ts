@@ -1,5 +1,6 @@
 import type React from 'react'
 import { getBlobUrl } from './blobs'
+import { openLinkedBoard, renameBoard } from './boards'
 import { docKind } from './docs'
 import { filesToItems, importItems } from './importer'
 import { addColumn, attachToTask, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
@@ -9,6 +10,7 @@ import {
   closeMenu,
   commit,
   createBookmark,
+  createBoardLink,
   createCalendar,
   createChecklist,
   createFolder,
@@ -34,6 +36,7 @@ import {
   toggleExpanded,
   updateNodes,
   useBoard,
+  viewportCenterWorld,
   type MenuItem,
 } from './store'
 import type { BoardNode, FrameNode } from './types'
@@ -238,11 +241,13 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
       const dropTarget = hit && hit !== 'canvas' ? hit.folder : null
       if (get().dropTarget !== dropTarget) set({ dropTarget })
     },
-    onEnd(_ev, started) {
+    onEnd(ev, started) {
       lp.cancel()
       if (lp.fired()) return
       if (!started) {
         if (!additive && wasSelected && next.length > 1) select([id])
+        const n = get().data.nodes[id]
+        if (n?.kind === 'boardlink' && !additive && !e.ctrlKey && ev.type === 'pointerup') openLinkedBoard(n.boardId)
         return
       }
       const task = get().taskDrop
@@ -317,6 +322,8 @@ export function onRowPointerDown(e: React.PointerEvent, id: string) {
     onEnd(ev, started) {
       if (!started) {
         if (!additive && wasSelected && next.length > 1) select([id])
+        const n = get().data.nodes[id]
+        if (n?.kind === 'boardlink' && !additive && !e.ctrlKey && ev.type === 'pointerup' && !lp.fired()) openLinkedBoard(n.boardId)
         return
       }
       const task = get().taskDrop
@@ -335,6 +342,50 @@ export function onRowPointerDown(e: React.PointerEvent, id: string) {
       }
     },
   })
+}
+
+// ---------- Glisser un tableau du menu latéral sur le tableau ouvert ----------
+
+let boardDragEnd = 0
+/** Vrai juste après un glisser : le clic qui suit ne doit pas ouvrir le tableau. */
+export const boardJustDragged = () => Date.now() - boardDragEnd < 350
+
+export function onBoardRowPointerDown(e: React.PointerEvent, boardId: string) {
+  // Au doigt, le menu défile : on passe par « Poser sur le tableau ouvert » (appui long)
+  if (e.button !== 0 || e.pointerType === 'touch') return
+  trackPointer(e, {
+    threshold: 6,
+    onStart(ev) {
+      closeMenu()
+      set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY } })
+    },
+    onMove(ev) {
+      const hit = hitTest(ev.clientX, ev.clientY, [])
+      set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY }, dropTarget: hit && hit !== 'canvas' ? hit.folder : null })
+    },
+    onEnd(ev, started) {
+      if (!started) return
+      boardDragEnd = Date.now()
+      set({ boardDrag: null, dropTarget: null })
+      const hit = hitTest(ev.clientX, ev.clientY, [])
+      if (!hit) return
+      placeBoardLink(boardId, hit === 'canvas' ? screenToWorld(get().viewport, ev.clientX, ev.clientY) : null, hit === 'canvas' ? null : hit.folder)
+    },
+  })
+}
+
+/** Pose le raccourci d'un tableau (centré sur `at`, ou à une place libre visible). */
+export function placeBoardLink(boardId: string, at: { x: number; y: number } | null, parentId: string | null = null) {
+  const s = get()
+  const b = s.boards.find((x) => x.id === boardId)
+  if (!b) return
+  if (boardId === s.boardId) return showToast('C’est le tableau ouvert : choisissez-en un autre')
+  const w = ICON_W
+  const h = ICON_H + 36
+  const c = at ?? viewportCenterWorld()
+  const p = { x: c.x - w / 2, y: c.y - ICON_H / 2 }
+  const id = createBoardLink(parentId || at ? p : freeSpot(p, w, h), boardId, b.title, parentId)
+  flash(id)
 }
 
 // ---------- Glisser une carte de Kanban ----------
@@ -409,6 +460,7 @@ export function openItem(id: string) {
   const n = get().data.nodes[id]
   if (!n) return
   if (n.kind === 'folder') toggleExpanded(id)
+  else if (n.kind === 'boardlink') openLinkedBoard(n.boardId)
   else if (n.kind === 'bookmark') openUrl(n.url)
   else if (n.kind === 'file' || n.kind === 'note') set({ previewId: id })
   else if (n.kind !== 'kanban') set({ editingId: id })
@@ -419,7 +471,16 @@ export function startEditing(id: string) {
   const n = get().data.nodes[id]
   if (!n) return
   if (n.kind === 'note' && n.parentId) set({ previewId: id })
+  else if (n.kind === 'boardlink') renameLinkedBoard(n.boardId)
   else set({ editingId: id })
+}
+
+/** La tuile affiche le nom du tableau : la renommer, c'est renommer le tableau. */
+function renameLinkedBoard(boardId: string) {
+  const s = get()
+  const b = s.boards.find((x) => x.id === boardId)
+  if (!b) return showToast('Ce tableau n’existe plus ou n’est pas partagé avec vous')
+  askText('Renommer le tableau', { value: b.title, placeholder: 'Nom du tableau', confirmLabel: 'Renommer' }, (v) => renameBoard(boardId, v))
 }
 
 export async function downloadNode(n: BoardNode) {
@@ -543,6 +604,10 @@ export function showNodeMenu(e: React.MouseEvent, id: string) {
         items.push({ label: 'Copier l’adresse', action: () => navigator.clipboard?.writeText(n.url) })
         items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
         break
+      case 'boardlink':
+        items.push({ label: 'Ouvrir le tableau', shortcut: 'Espace', action: () => openLinkedBoard(n.boardId) })
+        items.push({ label: 'Renommer le tableau', shortcut: '↩', action: () => startEditing(id) })
+        break
       case 'kanban':
         items.push({ label: 'Ajouter une colonne', action: () => addColumn(id) })
         items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
@@ -610,6 +675,7 @@ export function addItems(at: { x: number; y: number }, smart = false): MenuItem[
     { label: 'Texte / titre', action: () => createText(place(300, 50)) },
     { label: 'Zone', action: () => createFrame(place(640, 400)) },
     { label: 'Lien web…', action: () => askBookmark(place(BOOKMARK_W, 62)) },
+    { label: 'Tableau…', action: () => set({ boardPicker: place(ICON_W, ICON_H + 36) }) },
     { label: 'Importer des fichiers…', action: () => importAt(place(ICON_W, ICON_H + 36)) },
   ]
 }

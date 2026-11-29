@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { exportBoards, importBackup } from '../backup'
 import { BOARD_ICONS, createBoard, deleteBoards, duplicateBoards, renameBoard, setBoardIcon, switchBoard } from '../boards'
-import { pickFiles } from '../interactions'
+import { boardJustDragged, onBoardRowPointerDown, pickFiles, placeBoardLink } from '../interactions'
 import { askText, confirmDialog, openMenu, setSidebar, useBoard } from '../store'
 import type { BoardMeta } from '../types'
 import { normalize, timeAgo } from '../utils'
@@ -58,6 +58,7 @@ export function Sidebar() {
   const setSelection = (ids: string[]) => useBoard.setState({ boardSelection: ids })
 
   const onRowClick = (e: React.MouseEvent, id: string) => {
+    if (boardJustDragged()) return
     if (e.metaKey || e.ctrlKey || (multi && !e.shiftKey)) {
       setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id])
       anchor.current = id
@@ -92,6 +93,17 @@ export function Sidebar() {
     const guest = !!(b.owner && me && b.owner !== me)
     openMenu(e.clientX, e.clientY, [
       { label: 'Ouvrir', action: () => switchBoard(b.id) },
+      ...(b.id !== boardId
+        ? [
+            {
+              label: 'Poser sur le tableau ouvert',
+              action: () => {
+                placeBoardLink(b.id, null)
+                if (window.innerWidth < 760) setSidebar(false)
+              },
+            },
+          ]
+        : []),
       ...(me ? [{ label: 'Partager…', action: () => useBoard.setState({ shareOpen: b.id }) }] : []),
       { label: 'Renommer', action: () => setRenaming(b.id) },
       { label: 'Dupliquer', action: () => duplicateBoards([b.id]) },
@@ -186,6 +198,8 @@ export function Sidebar() {
               aria-selected={current}
               className={cls('sb-row', { current, checked })}
               onClick={(e) => renaming !== b.id && onRowClick(e, b.id)}
+              onPointerDown={(e) => renaming !== b.id && !current && onBoardRowPointerDown(e, b.id)}
+              title={current ? undefined : 'Glissez sur le tableau pour y poser un raccourci'}
               onDoubleClick={() => setRenaming(b.id)}
               onContextMenu={(e) => rowMenu(e, b)}
             >

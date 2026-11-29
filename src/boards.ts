@@ -177,9 +177,23 @@ export async function loadApp() {
 
 // ---------- Actions sur les tableaux ----------
 
-export async function switchBoard(id: string) {
+let switchQueue: Promise<unknown> = Promise.resolve()
+
+/**
+ * Ouvre un tableau. `trail` : chemin des tableaux d'où l'on vient (raccourcis), vidé sinon.
+ * Les ouvertures passent l'une après l'autre : un double-clic ou des clics rapides
+ * n'ouvrent pas deux fois le même tableau.
+ */
+export function switchBoard(id: string, opts: { trail?: string[] } = {}): Promise<void> {
+  const run = switchQueue.then(() => doSwitchBoard(id, opts))
+  switchQueue = run.catch(() => {})
+  return run
+}
+
+async function doSwitchBoard(id: string, opts: { trail?: string[] }) {
   const s = get()
   if (id === s.boardId || !s.boards.some((b) => b.id === id)) return
+  set({ boardTrail: opts.trail ?? [] })
   flushBoard()
   const rec = await kvGet<BoardRecord>(boardKey(id))
   const meta = get().boards.find((b) => b.id === id)
@@ -206,7 +220,7 @@ export async function switchBoard(id: string) {
   boardHooks.opened?.(id)
 }
 
-export async function createBoard(title = '', icon?: string) {
+export async function createBoard(title = '', icon?: string, open = true) {
   const id = newBoardId()
   const now = Date.now()
   const used = new Set(get().boards.map((b) => b.icon))
@@ -221,8 +235,30 @@ export async function createBoard(title = '', icon?: string) {
   await kvSet(boardKey(id), { data: emptyBoard(title), viewport: defaultViewport(), expanded: {} })
   set((s) => ({ boards: [...s.boards, meta] }))
   boardHooks.created?.(meta)
-  await switchBoard(id)
+  if (open) await switchBoard(id)
   return id
+}
+
+/** Raccourci : ouvre le tableau cible en retenant d'où l'on vient. */
+export async function openLinkedBoard(targetId: string) {
+  const s = get()
+  if (!s.boards.some((b) => b.id === targetId)) {
+    showToast('Ce tableau n’existe plus ou n’est pas partagé avec vous')
+    return
+  }
+  if (targetId === s.boardId) return
+  // Revenir à un tableau déjà dans le chemin : on reprend le chemin à cet endroit (pas de boucle)
+  const i = s.boardTrail.indexOf(targetId)
+  await switchBoard(targetId, { trail: i >= 0 ? s.boardTrail.slice(0, i) : [...s.boardTrail, s.boardId] })
+}
+
+/** Revient au tableau précédent (celui qui contenait le raccourci). */
+export async function goBackBoard() {
+  const trail = get().boardTrail
+  const prev = trail[trail.length - 1]
+  if (!prev) return
+  if (!get().boards.some((b) => b.id === prev)) return set({ boardTrail: [] })
+  await switchBoard(prev, { trail: trail.slice(0, -1) })
 }
 
 export async function renameBoard(id: string, title: string) {

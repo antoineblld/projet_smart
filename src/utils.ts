@@ -25,6 +25,7 @@ const AUTO_DEFAULT: Partial<Record<NodeKind, Size>> = {
 export function bodySize(n: BoardNode, sizes: Record<string, Size>): Size {
   switch (n.kind) {
     case 'folder':
+    case 'boardlink':
       return { w: ICON_W, h: ICON_H }
     case 'file':
       if (n.embed) return { w: n.dw ?? 440, h: n.dh ?? 560 }
@@ -120,6 +121,7 @@ export function bodyRect(n: BoardNode, sizes: Record<string, Size>): Rect {
 export function linkRect(n: BoardNode, sizes: Record<string, Size>): Rect {
   const r = bodyRect(n, sizes)
   if (n.kind === 'folder') return { x: r.x - 30, y: r.y, w: r.w + 30, h: r.h + 36 }
+  if (n.kind === 'boardlink') return { x: r.x, y: r.y, w: r.w, h: r.h + 36 }
   if (n.kind === 'file' && !n.embed) return { x: r.x, y: r.y, w: r.w, h: r.h + 24 }
   return r
 }
@@ -163,7 +165,7 @@ export function screenToWorld(vp: Viewport, sx: number, sy: number) {
 // ---------- Arborescence ----------
 
 /** Éléments qu'on peut ranger dans un dossier. */
-export const BOXABLE = new Set<NodeKind>(['folder', 'file', 'note', 'bookmark'])
+export const BOXABLE = new Set<NodeKind>(['folder', 'file', 'note', 'bookmark', 'boardlink'])
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
 
@@ -292,6 +294,7 @@ export const KIND_LABEL: Record<NodeKind, string> = {
   frame: 'Zone',
   text: 'Texte',
   calendar: 'Calendrier',
+  boardlink: 'Tableau',
 }
 
 /** Minuscules sans accents, pour la recherche. */

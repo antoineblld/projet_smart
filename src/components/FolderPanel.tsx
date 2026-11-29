@@ -5,7 +5,21 @@ import { toggleExpanded, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { childrenOf, countChildren, displayName, formatSize, isImageNode, prettyUrl } from '../utils'
 import { Collapse, RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
-import { IconChevron, IconGlobe, MiniDoc, MiniFolder, MiniNote } from './Icons'
+import { IconChevron, IconGlobe, MiniBoard, MiniDoc, MiniFolder, MiniNote } from './Icons'
+
+function BoardRowIcon({ boardId }: { boardId: string }) {
+  const icon = useBoard((s) => s.boards.find((b) => b.id === boardId)?.icon)
+  return <MiniBoard icon={icon} />
+}
+
+/** Le raccourci porte le nom actuel du tableau (même s'il a été renommé depuis). */
+function BoardLinkName({ boardId, fallback }: { boardId: string; fallback: string }) {
+  const title = useBoard((s) => {
+    const b = s.boards.find((x) => x.id === boardId)
+    return b ? (b.id === s.boardId ? s.data.title : b.title) || 'Sans titre' : null
+  })
+  return <>{title ?? fallback}</>
+}
 
 /** Contenu déroulé d'un dossier posé sur le tableau. */
 export function FolderPanel({ folderId, peek }: { folderId: string; peek?: boolean }) {
@@ -48,6 +62,7 @@ export function RowIcon({ node }: { node: BoardNode }) {
   if (node.kind === 'folder') return <MiniFolder color={node.color} />
   if (node.kind === 'note') return <MiniNote />
   if (node.kind === 'bookmark') return <IconGlobe width={15} height={15} className="row-globe" />
+  if (node.kind === 'boardlink') return <BoardRowIcon boardId={node.boardId} />
   if (isImageNode(node)) return <Thumb blobId={node.blobId} w={18} h={18} className="row-thumb" />
   if (node.kind === 'file') return <MiniDoc name={node.name} />
   return <MiniNote />
@@ -125,7 +140,7 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
         {editing && node.kind !== 'note' ? (
           <RenameInput node={node} className="row-rename" />
         ) : (
-          <span className="row-name">{displayName(node)}</span>
+          <span className="row-name">{node.kind === 'boardlink' ? <BoardLinkName boardId={node.boardId} fallback={displayName(node)} /> : displayName(node)}</span>
         )}
         <TagDots tags={node.tags} />
         {meta && <span className="row-meta">{meta}</span>}

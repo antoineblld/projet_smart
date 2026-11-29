@@ -285,3 +285,37 @@ export const IconExpand = (p: P) => (
     <path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" />
   </svg>
 )
+
+/** Tuile d'un tableau : une petite surface à points, avec son icône (raccourci vers un tableau). */
+export function BoardTile({ icon, missing }: { icon: string; missing?: boolean }) {
+  return (
+    <span className={missing ? 'board-tile missing' : 'board-tile'} aria-hidden>
+      <span className="board-tile-back b2" />
+      <span className="board-tile-back b1" />
+      <span className="board-tile-face">
+        <span className="board-tile-emoji">{missing ? '?' : icon}</span>
+      </span>
+    </span>
+  )
+}
+
+/** Petite icône de tableau (listes, recherche) */
+export function MiniBoard({ icon }: { icon?: string }) {
+  return (
+    <span className="mini-board" aria-hidden>
+      {icon ?? '📋'}
+    </span>
+  )
+}
+
+export const IconBoard = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="2" y="2.5" width="12" height="11" rx="2.5" />
+    <circle cx="5.5" cy="6" r=".5" fill="currentColor" />
+    <circle cx="8" cy="6" r=".5" fill="currentColor" />
+    <circle cx="10.5" cy="6" r=".5" fill="currentColor" />
+    <circle cx="5.5" cy="8.5" r=".5" fill="currentColor" />
+    <circle cx="8" cy="8.5" r=".5" fill="currentColor" />
+    <circle cx="10.5" cy="8.5" r=".5" fill="currentColor" />
+  </svg>
+)

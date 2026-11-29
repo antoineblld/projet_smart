@@ -1,10 +1,11 @@
 import { memo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { onLinkHandleDown, onNodePointerDown, onResizeDown, openItem, resizeDirs, showNodeMenu, type ResizeDir } from '../interactions'
 import { toggleExpanded, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodySize, countChildren, formatCount, isImageNode } from '../utils'
 import { FolderPanel } from './FolderPanel'
-import { FileDoc, IconChevron, IconComment, MacFolder } from './Icons'
+import { BoardTile, FileDoc, IconChevron, IconComment, MacFolder } from './Icons'
 import { docKind } from '../docs'
 import { CalendarBody } from './Calendar'
 import { DocCard } from './DocView'
@@ -76,6 +77,17 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
   const count = useBoard((s) => (s.data.nodes[id]?.kind === 'folder' ? countChildren(s.data.nodes, id) : 0))
   const measured = useBoard((s) => s.sizes[id])
   const remote = useBoard((s) => !!s.remoteMoving[id])
+  // Raccourci vers un tableau : son icône, son titre et son nombre d'éléments, à jour
+  const [targetFound, targetIcon, targetTitle, targetCount] = useBoard(
+    useShallow((s) => {
+      const n = s.data.nodes[id]
+      if (n?.kind !== 'boardlink') return [false, '', '', 0] as const
+      const b = s.boards.find((x) => x.id === n.boardId)
+      if (!b) return [false, '', '', 0] as const
+      return [true, b.icon, b.id === s.boardId ? s.data.title : b.title, b.count] as const
+    }),
+  )
+  const target = targetFound ? { icon: targetIcon, title: targetTitle, count: targetCount } : undefined
   const hoverPreview = useBoard((s) => s.hoverPreview)
   const unread = useBoard((s) => {
     const n = s.data.nodes[id]
@@ -137,6 +149,22 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
       )
       break
     }
+    case 'boardlink':
+      content = (
+        <>
+          <div className="body boardlink-body" style={{ width: ICON_W, height: ICON_H }}>
+            <BoardTile icon={target?.icon ?? '📋'} missing={!target} />
+          </div>
+          <div className="label" style={{ maxWidth: 160 }}>
+            <span className="label-name">{target ? target.title || 'Sans titre' : node.name || 'Tableau'}</span>
+            <span className="label-sub">
+              <TagDots tags={node.tags} />
+              {target ? `Tableau · ${target.count ? `${target.count} élém.` : 'vide'}` : 'Tableau introuvable'}
+            </span>
+          </div>
+        </>
+      )
+      break
     case 'note':
       content = <NoteBody node={node} editing={editing} />
       break

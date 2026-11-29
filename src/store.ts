@@ -140,6 +140,10 @@ interface State {
   popover: 'online' | 'notifs' | null
   storage: StorageInfo | null
   install: { available: boolean; ios: boolean; standalone: boolean; help: boolean }
+  /** tableaux traversés en ouvrant des raccourcis (pour revenir en arrière) */
+  boardTrail: string[]
+  boardPicker: { x: number; y: number } | null
+  boardDrag: { id: string; x: number; y: number } | null
 }
 
 export interface StorageInfo {
@@ -240,6 +244,9 @@ export const useBoard = create<State>(() => ({
   popover: null,
   storage: null,
   install: { available: false, ios: false, standalone: false, help: false },
+  boardTrail: [],
+  boardPicker: null,
+  boardDrag: null,
 }))
 
 const get = useBoard.getState
@@ -416,6 +423,11 @@ export function createChecklist(at: { x: number; y: number }) {
 export function createCalendar(at: { x: number; y: number }) {
   const node: CalendarNode = { ...baseNode(at), kind: 'calendar', name: 'Planning', events: [] }
   return insertNode(node)
+}
+
+/** Pose un raccourci vers un autre tableau. */
+export function createBoardLink(at: { x: number; y: number }, boardId: string, title: string, parentId: string | null = null) {
+  return insertNode({ ...baseNode(at, parentId), kind: 'boardlink', name: title, boardId })
 }
 
 export function createFrame(at: { x: number; y: number }, w = 640, h = 400, name = 'Zone') {

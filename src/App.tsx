@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Canvas } from './components/Canvas'
 import { ContextMenu, DragGhost, TitleBar, Toast, Toolbar, TopRight, ZoomControls, fitToContent, zoomBy } from './components/Chrome'
+import { BoardPicker } from './components/BoardPicker'
 import { AuthDialog, ShareDialog } from './components/CloudUI'
 import { CardEditor, CommentsDialog, Dialog, EventEditor, LabelManager, TagPicker } from './components/Dialogs'
 import { SvgDefs } from './components/Icons'
@@ -9,6 +10,7 @@ import { SearchPalette } from './components/SearchPalette'
 import { SettingsDialog } from './components/Settings'
 import { InstallBanner, InstallHelp } from './components/Install'
 import { Sidebar } from './components/Sidebar'
+import { goBackBoard } from './boards'
 import { filesToItems, importItems } from './importer'
 import { openItem, startEditing } from './interactions'
 import {
@@ -27,7 +29,7 @@ import { isTypingTarget, normalizeUrl } from './utils'
 
 function modalOpen() {
   const s = useBoard.getState()
-  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor || s.settingsOpen)
+  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor || s.settingsOpen || s.boardPicker)
 }
 
 function useShortcuts() {
@@ -55,6 +57,12 @@ function useShortcuts() {
       }
       if (isTypingTarget(e.target) || modalOpen()) return
 
+      // ⌘ ↑ (comme le Finder) ou ⌘ [ : revenir au tableau d'où l'on vient
+      if (mod && (e.key === 'ArrowUp' || e.key === '[') && s.boardTrail.length) {
+        e.preventDefault()
+        goBackBoard()
+        return
+      }
       if (mod && key === 'z') {
         e.preventDefault()
         if (e.shiftKey) redo()
@@ -154,6 +162,7 @@ export default function App() {
       <TagPicker />
       <LabelManager />
       <SearchPalette />
+      <BoardPicker />
       <Dialog />
       <ContextMenu />
     </>

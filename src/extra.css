@@ -3840,3 +3840,277 @@ body {
 .pv-actions .btn.sm {
   gap: 6px;
 }
+
+/* ---------- Raccourci vers un autre tableau ---------- */
+
+.node.selected .boardlink-body {
+  background: var(--select-bg);
+}
+
+.node.link-target .boardlink-body {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.board-tile {
+  position: relative;
+  display: block;
+  width: 78px;
+  height: 64px;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.board-tile-back,
+.board-tile-face {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--surface-solid);
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease;
+}
+
+.board-tile-back.b2 {
+  top: 0;
+  height: 44px;
+  opacity: 0.5;
+  transform: scaleX(0.78);
+}
+
+.board-tile-back.b1 {
+  top: 5px;
+  height: 46px;
+  opacity: 0.8;
+  transform: scaleX(0.89);
+}
+
+.board-tile-face {
+  top: 11px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  background-image: radial-gradient(circle, var(--dot) 0.9px, transparent 1.3px);
+  background-size: 7px 7px;
+  background-position: 3px 3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 6px 14px rgba(0, 0, 0, 0.08);
+}
+
+/* Pastille « ouvre un autre tableau » */
+.board-tile-face::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 11 11 5M6.5 5H11v4.5'/%3E%3C/svg%3E")
+    center / 11px no-repeat;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.board-tile-emoji {
+  font-size: 25px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.15));
+}
+
+.node:hover .board-tile {
+  transform: translateY(-1px);
+}
+
+.node:hover .board-tile-back.b2 {
+  transform: translateY(-3px) scaleX(0.78);
+}
+
+.node:hover .board-tile-back.b1 {
+  transform: translateY(-1.5px) scaleX(0.89);
+}
+
+.node.dragging .board-tile-face {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.2);
+}
+
+.board-tile.missing {
+  opacity: 0.55;
+}
+
+.board-tile.missing .board-tile-face {
+  border-style: dashed;
+  background-image: none;
+}
+
+.board-tile.missing .board-tile-face::after {
+  display: none;
+}
+
+.board-tile.missing .board-tile-emoji {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--muted);
+  filter: none;
+}
+
+.mini-board {
+  width: 18px;
+  height: 15px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  font-size: 9.5px;
+  line-height: 1;
+}
+
+/* « ‹ Travail » : revenir au tableau précédent */
+.back-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  max-width: 190px;
+  margin-right: 4px;
+  padding: 0 10px 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: pop 0.22s ease-out;
+  transition: background 0.15s, color 0.15s;
+}
+
+.back-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.back-btn svg {
+  flex: none;
+}
+
+.back-emoji {
+  font-size: 14px;
+}
+
+.back-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Titre trop long : « … » plutôt qu'un mot coupé */
+.title-input {
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+  .back-title {
+    display: none;
+  }
+  .back-btn {
+    gap: 2px;
+    margin-right: 2px;
+    padding: 0 7px 0 4px;
+  }
+  /* place comptée sur téléphone : l'icône du tableau ouvert s'efface derrière le bouton retour */
+  .back-btn ~ .title-icon {
+    display: none;
+  }
+}
+
+/* Choisir le tableau à poser */
+.picker-search {
+  height: 34px;
+  margin: 0 0 10px;
+}
+
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(52vh, 420px);
+  margin: 0 -8px;
+  overflow: auto;
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.picker-row:hover,
+.picker-row:focus-visible {
+  outline: none;
+  background: var(--hover);
+}
+
+.picker-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--dot) 0.8px, transparent 1.2px);
+  background-size: 6px 6px;
+  font-size: 18px;
+}
+
+.picker-new .picker-icon {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.picker-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.picker-text b {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.picker-new .picker-text b {
+  color: var(--accent);
+}
+
+.picker-text small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Glisser un tableau du menu latéral sur le tableau ouvert */
+.sb-row {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sb-row:not(.current):active {
+  cursor: grabbing;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { COLOR_SWATCHES, LABEL_COLORS, addLabel, deleteLabel, updateLabel } from '../boards'
 import { deleteCard, deleteEvent, findCard, moveCard, updateCard, updateEvent } from '../kanban'
 import { addComment, deleteComment, markRead, openMenu, showToast, toggleTag, useBoard } from '../store'
@@ -29,7 +29,13 @@ function Modal({ onClose, children, className }: { onClose: () => void; children
 export function Dialog() {
   const d = useBoard((s) => s.dialog)
   const [value, setValue] = useState('')
-  useEffect(() => setValue(d?.input?.value ?? ''), [d])
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    setValue(d?.input?.value ?? '')
+    // Renommer : l'ancien nom est déjà sélectionné, il suffit de taper le nouveau
+    const raf = requestAnimationFrame(() => inputRef.current?.select())
+    return () => cancelAnimationFrame(raf)
+  }, [d])
   if (!d) return null
   const close = () => {
     useBoard.setState({ dialog: null })
@@ -45,6 +51,7 @@ export function Dialog() {
       {d.message && <p className="dialog-msg">{d.message}</p>}
       {d.input && (
         <input
+          ref={inputRef}
           autoFocus
           className="field"
           value={value}

@@ -23,6 +23,7 @@ interface Entry {
 async function buildIndex(): Promise<Entry[]> {
   const s = useBoard.getState()
   const out: Entry[] = []
+  const titles = new Map(s.boards.map((b) => [b.id, (b.id === s.boardId ? s.data.title : b.title) || 'Sans titre']))
   for (const b of s.boards) {
     const boardTitle = (b.id === s.boardId ? s.data.title : b.title) || 'Sans titre'
     out.push({ key: b.id, boardId: b.id, boardIcon: b.icon, title: boardTitle, sub: 'Tableau', hay: normalize(boardTitle), type: 'board' })
@@ -39,7 +40,7 @@ async function buildIndex(): Promise<Entry[]> {
       if (n.kind === 'bookmark') extra = n.url
       if (n.kind === 'checklist') extra = n.items.map((i) => i.text).join(' ')
       if (n.kind === 'calendar') extra = n.events.map((e) => e.title).join(' ')
-      const title = displayName(n)
+      const title = n.kind === 'boardlink' ? (titles.get(n.boardId) ?? displayName(n)) : displayName(n)
       out.push({ key: n.id, boardId: b.id, boardIcon: b.icon, nodeId: n.id, title, sub, hay: normalize(`${title} ${extra}`), node: n, type: 'node' })
       if (n.kind === 'kanban')
         for (const c of n.columns)

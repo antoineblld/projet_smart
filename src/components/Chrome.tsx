@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { addItems, importAt } from '../interactions'
+import { BackButton } from './BoardPicker'
 import {
   closeMenu,
   createCalendar,
@@ -31,6 +32,7 @@ import {
   IconSearch,
   IconSidebar,
   IconUpload,
+  MiniBoard,
 } from './Icons'
 import { Presence } from './CloudUI'
 import { RowIcon } from './FolderPanel'
@@ -58,6 +60,7 @@ export function TitleBar() {
           <IconSidebar />
         </button>
       )}
+      <BackButton />
       <span className="title-icon" aria-hidden>
         {icon}
       </span>
@@ -338,6 +341,8 @@ export function Toast() {
 // ---------- Fantômes pendant un glisser ----------
 
 export function DragGhost() {
+  const boardDrag = useBoard((s) => s.boardDrag)
+  const dragged = useBoard((s) => (s.boardDrag ? s.boards.find((b) => b.id === s.boardDrag!.id) : undefined))
   const drag = useBoard((s) => s.rowDrag)
   const first = useBoard((s) => (s.rowDrag ? s.data.nodes[s.rowDrag.ids[0]] : undefined))
   const card = useBoard((s) => {
@@ -350,6 +355,15 @@ export function DragGhost() {
   })
   const cardPos = useBoard((s) => s.cardDrag)
   const cal = useBoard((s) => s.calDrag)
+  if (boardDrag && dragged)
+    return (
+      <div className="ghost" style={{ left: boardDrag.x + 12, top: boardDrag.y + 8 }}>
+        <span className="row-icon">
+          <MiniBoard icon={dragged.icon} />
+        </span>
+        <span className="ghost-name">{dragged.title || 'Sans titre'}</span>
+      </div>
+    )
   if (cal)
     return (
       <div className="ghost card-ghost" style={{ left: cal.x + 10, top: cal.y + 6 }}>

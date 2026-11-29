@@ -1,4 +1,4 @@
-export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text' | 'calendar'
+export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text' | 'calendar' | 'boardlink'
 
 interface BaseNode {
   id: string
@@ -136,7 +136,13 @@ export interface CalendarNode extends BaseNode {
   w?: number
 }
 
-export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode | CalendarNode
+/** Raccourci vers un autre tableau : l'ouvrir d'un double-clic */
+export interface BoardLinkNode extends BaseNode {
+  kind: 'boardlink'
+  boardId: string
+}
+
+export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode | CalendarNode | BoardLinkNode
 
 export interface Link {
   id: string
