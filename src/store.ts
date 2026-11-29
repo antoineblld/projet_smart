@@ -79,6 +79,8 @@ export interface Peer {
   id: string
   name: string
   color: string
+  /** tableau sur lequel la personne se trouve */
+  boardId?: string
 }
 
 interface State {
@@ -133,6 +135,9 @@ interface State {
   theme: Theme
   settingsOpen: boolean
   taskDrop: { widgetId: string; taskId: string } | null
+  online: Peer[]
+  otherBoards: Record<string, { title: string; data: BoardData }>
+  popover: 'online' | 'notifs' | null
 }
 
 export type Theme = 'dark' | 'light' | 'auto'
@@ -217,6 +222,9 @@ export const useBoard = create<State>(() => ({
   theme: readPref<Theme>('tableau:theme', 'dark'),
   settingsOpen: false,
   taskDrop: null,
+  online: [],
+  otherBoards: {},
+  popover: null,
 }))
 
 const get = useBoard.getState

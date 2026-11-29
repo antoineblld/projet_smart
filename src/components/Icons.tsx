@@ -274,3 +274,9 @@ export const IconGear = (p: P) => (
     <path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1M12.4 12.4l-1.1-1.1M4.7 4.7 3.6 3.6" />
   </svg>
 )
+export const IconBell = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4 11.5V7.2a4 4 0 0 1 8 0v4.3l1.2 1.3H2.8z" />
+    <path d="M6.6 14.2a1.5 1.5 0 0 0 2.8 0" />
+  </svg>
+)

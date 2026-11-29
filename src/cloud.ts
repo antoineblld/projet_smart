@@ -492,9 +492,10 @@ async function openBoard(id: string) {
     const old = channel
     channel = null
     channelBoard = ''
-    c.removeChannel(old)
+    await c.removeChannel(old)
   }
   set({ peers: [], cursors: {} })
+  await syncWatchChannels()
   const meta = get().boards.find((b) => b.id === id)
   if (!meta?.cloud) return
   await flushAll()
@@ -518,14 +519,9 @@ function subscribe(id: string) {
   ch.on('broadcast', { event: 'patch' }, ({ payload }) => applyRemotePatch(payload as Patch & { board: string }))
   ch.on('broadcast', { event: 'cursor' }, ({ payload }) => onCursor(payload as CursorMsg))
   ch.on('presence', { event: 'sync' }, () => {
-    const state = ch.presenceState<{ id: string; name: string; color: string }>()
-    const seen = new Set<string>()
-    const peers = Object.entries(state)
-      .filter(([key]) => key !== clientId)
-      .map(([key, metas]) => ({ key, id: metas[0].id, name: metas[0].name, color: metas[0].color }))
-      .filter((p) => p.id !== acc.id && !seen.has(p.id) && seen.add(p.id))
-    const keys = new Set(Object.keys(state))
-    set((s) => ({ peers, cursors: Object.fromEntries(Object.entries(s.cursors).filter(([k]) => keys.has(k))) }))
+    const keys = new Set(Object.keys(ch.presenceState()))
+    set((s) => ({ cursors: Object.fromEntries(Object.entries(s.cursors).filter(([k]) => keys.has(k))) }))
+    recomputeOnline()
   })
   ch.subscribe((status) => {
     if (status === 'SUBSCRIBED') ch.track({ id: acc.id, name: acc.name, color: acc.color }).catch(() => {})
@@ -533,6 +529,79 @@ function subscribe(id: string) {
   })
   channel = ch
   channelBoard = id
+}
+
+// ---------- Qui est en ligne (sur tous les tableaux partagés) ----------
+
+/** Tableaux partagés autres que celui ouvert : on écoute qui y est et ce qui s'y passe. */
+const watchChannels = new Map<string, RealtimeChannel>()
+const MAX_WATCHED = 20
+
+function presenceOf(ch: RealtimeChannel, boardId: string) {
+  const state = ch.presenceState<{ id: string; name: string; color: string }>()
+  return Object.entries(state)
+    .filter(([key]) => key !== clientId)
+    .map(([key, metas]) => ({ key, boardId, id: metas[0].id, name: metas[0].name, color: metas[0].color }))
+}
+
+function recomputeOnline() {
+  const me = get().account?.id
+  const all = [...(channel ? presenceOf(channel, channelBoard) : []), ...[...watchChannels].flatMap(([b, ch]) => presenceOf(ch, b))]
+  const seen = new Set<string>()
+  const online = all.filter((p) => p.id !== me && !seen.has(p.id) && seen.add(p.id))
+  set({ online, peers: online.filter((p) => p.boardId === channelBoard) })
+}
+
+async function syncWatchChannels() {
+  const c = client()
+  const me = get().account?.id
+  if (!c || !me) return
+  const current = get().boardId
+  const wanted = new Set(
+    get()
+      .boards.filter((b) => b.cloud && b.id !== current && (b.shared || (b.owner && b.owner !== me)))
+      .slice(0, MAX_WATCHED)
+      .map((b) => b.id),
+  )
+  for (const [id, ch] of [...watchChannels]) {
+    if (wanted.has(id)) continue
+    watchChannels.delete(id)
+    await c.removeChannel(ch)
+  }
+  for (const id of wanted) {
+    if (watchChannels.has(id)) continue
+    const ch = c.channel(`board:${id}`, { config: { private: true, broadcast: { self: false }, presence: { key: clientId } } })
+    ch.on('presence', { event: 'sync' }, recomputeOnline)
+    ch.on('broadcast', { event: 'patch' }, ({ payload }) => applyPatchElsewhere(id, payload as Patch))
+    ch.subscribe()
+    watchChannels.set(id, ch)
+  }
+  recomputeOnline()
+}
+
+/** Modification faite sur un autre tableau partagé : on garde sa copie à jour (pour les commentaires non lus). */
+function applyPatchElsewhere(boardId: string, p: Patch) {
+  const other = get().otherBoards[boardId]
+  if (!other) return
+  const nodes = { ...other.data.nodes }
+  for (const id of p.deleted ?? []) delete nodes[id]
+  Object.assign(nodes, p.nodes ?? {})
+  const links = { ...other.data.links }
+  for (const id of p.deletedLinks ?? []) delete links[id]
+  Object.assign(links, p.links ?? {})
+  const title = p.title ?? other.data.title
+  set((s) => ({ otherBoards: { ...s.otherBoards, [boardId]: { title, data: { title, nodes, links } } } }))
+}
+
+/** Contenu de tous ses tableaux (pour la cloche des commentaires). */
+async function refreshOtherBoards() {
+  const c = client()
+  if (!c || !get().account) return
+  const { data, error } = await c.from('boards').select('id,title,data')
+  if (error || !data) return
+  const map: Record<string, { title: string; data: BoardData }> = {}
+  for (const r of data as { id: string; title: string; data: BoardData }[]) map[r.id] = { title: r.title, data: normalizeData(r.data, r.title) }
+  set({ otherBoards: map })
 }
 
 // ---------- Curseurs des autres ----------
@@ -623,6 +692,7 @@ export async function setSharing(boardId: string, on: boolean): Promise<string |
     return null
   }
   set((s) => ({ boards: s.boards.map((b) => (b.id === boardId ? { ...b, shared: on } : b)) }))
+  syncWatchChannels()
   return code
 }
 
@@ -719,6 +789,7 @@ export async function startSync() {
     } else if (Date.now() - hiddenAt > 30_000) {
       refreshBoards()
         .then(() => openBoard(get().boardId))
+        .then(() => refreshOtherBoards())
         .catch(() => {})
     }
   })
@@ -736,6 +807,7 @@ export async function startSync() {
     await refreshBoards()
     const joined = await handleJoin()
     if (!joined) await openBoard(get().boardId)
+    refreshOtherBoards()
     set({ sync: pendingDb.size ? 'syncing' : 'ok' })
   } catch (e) {
     console.error(e)

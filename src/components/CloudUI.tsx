@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { cloudEnabled, getShareCode, setSharing, shareUrl, signIn, signOut } from '../cloud'
 import { openMenu, showToast, useBoard } from '../store'
 import { IconClose, IconCopy, IconShare, IconUser } from './Icons'
+import { NotificationBell, OnlineButton } from './Social'
 import { cls } from './common'
 
 function Avatar({ name, color, size = 26 }: { name: string; color: string; size?: number }) {
@@ -244,18 +245,15 @@ export function ShareDialog() {
 /** Bouton « Partager » et avatars des personnes présentes (en haut à droite). */
 export function Presence() {
   const account = useBoard((s) => s.account)
-  const peers = useBoard((s) => s.peers)
   const boardId = useBoard((s) => s.boardId)
   if (!cloudEnabled) return null
   return (
     <>
-      {peers.length > 0 && (
-        <span className="peers" title={peers.map((p) => p.name).join(', ')}>
-          {peers.slice(0, 4).map((p) => (
-            <Avatar key={p.key} name={p.name} color={p.color} />
-          ))}
-          {peers.length > 4 && <span className="peers-more">+{peers.length - 4}</span>}
-        </span>
+      {account && (
+        <>
+          <OnlineButton />
+          <NotificationBell />
+        </>
       )}
       <button
         className="share-btn"
