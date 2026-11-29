@@ -263,6 +263,8 @@ async function doSwitchBoard(id: string, opts: { trail?: string[] }) {
   })
   saveIndexSoon()
   boardHooks.opened?.(id)
+  // l'« Annuler » du tableau quitté est vidé : ses fichiers supprimés libèrent la place de l'appareil
+  window.setTimeout(() => collectGarbage().catch(() => {}), 2000)
 }
 
 export async function createBoard(title = '', icon?: string, open = true) {

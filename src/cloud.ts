@@ -246,6 +246,9 @@ function watchLocalChanges() {
   lastBoard = get().boardId
   useBoard.subscribe((s) => {
     if (s.boardId !== lastBoard) {
+      // Le tableau quitté n'a plus d'« Annuler » : ses fichiers supprimés peuvent partir
+      const left = lastBoard
+      window.setTimeout(() => cleanFilesOf(left).catch(() => {}), 1500)
       lastBoard = s.boardId
       lastData = s.data
       return
@@ -257,6 +260,7 @@ function watchLocalChanges() {
     const p = diff(prev, s.data)
     if (!p) return
     const boardId = s.boardId
+    if (p.deleted.some((id) => prev.nodes[id]?.kind === 'file')) cleanFilesSoon(boardId)
     // Les nouveaux fichiers sont envoyés avant d'annoncer la modification aux autres
     const files = Object.values(p.nodes).filter((n): n is Extract<BoardNode, { kind: 'file' }> => n.kind === 'file')
     outChain = outChain
@@ -421,6 +425,75 @@ async function downloadBlob(blobId: string): Promise<Blob | null> {
   if (error || !data) return null
   ;(await uploadedSet()).add(`${boardId}/${blobId}`)
   return data
+}
+
+// ---------- Fichiers qui ne servent plus : on libère la place en ligne ----------
+
+/** Un fichier en ligne sans élément depuis ce temps est oublié (envoyé par un autre, jamais posé…) */
+const ORPHAN_AGE = 10 * 60_000
+
+function blobsOf(d: BoardData | null | undefined, into: Set<string>) {
+  for (const n of Object.values(d?.nodes ?? {})) if (n.kind === 'file') into.add(n.blobId)
+}
+
+/**
+ * Supprime en ligne les fichiers d'un tableau qu'aucun élément n'utilise plus.
+ * On garde ceux qu'« Annuler » pourrait faire revenir, sauf s'ils sont aussi sur cet appareil
+ * (ils seraient alors renvoyés en ligne). Un fichier tout juste envoyé par quelqu'un d'autre
+ * (son élément n'est peut-être pas encore arrivé) attend 10 minutes.
+ */
+async function cleanFilesOf(boardId: string): Promise<void> {
+  const c = client()
+  const meta = get().boards.find((b) => b.id === boardId)
+  if (!c || !get().account || !meta?.cloud) return
+  const { data: files, error } = await c.storage.from('files').list(boardId, { limit: 1000 })
+  if (error || !files?.length) return
+  const { data: row, error: rowError } = await c.from('boards').select('data').eq('id', boardId).maybeSingle()
+  if (rowError || !row) return
+  const s = get()
+  const open = s.boardId === boardId
+  // modifications pas encore enregistrées en ligne d'un tableau fermé : on attend
+  if (!open && pendingDb.has(boardId)) return
+  const used = new Set<string>()
+  blobsOf(row.data as BoardData, used)
+  blobsOf(s.otherBoards[boardId]?.data, used)
+  if (open) {
+    blobsOf(s.data, used)
+    s.future.forEach((d) => blobsOf(d, used))
+    const undoable = new Set<string>()
+    s.past.forEach((d) => blobsOf(d, undoable))
+    for (const id of undoable) if (!used.has(id) && !(await blobGet(id))) used.add(id)
+  }
+  const done = await uploadedSet()
+  const now = Date.now()
+  const orphans = files.filter((f) => {
+    if (!f.id || used.has(f.name)) return false
+    const age = now - Date.parse(f.created_at ?? f.updated_at ?? '')
+    return done.has(`${boardId}/${f.name}`) || age > ORPHAN_AGE
+  })
+  if (!orphans.length) return
+  const { error: removeError } = await c.storage.from('files').remove(orphans.map((f) => `${boardId}/${f.name}`))
+  if (removeError) return console.error(removeError)
+  // Si « Annuler » fait revenir l'un d'eux, il sera renvoyé en ligne
+  orphans.forEach((f) => done.delete(`${boardId}/${f.name}`))
+  kvSet('cloud-uploaded', [...done]).catch(() => {})
+  refreshStorageSoon(300)
+}
+
+let cleanTimer: number | undefined
+function cleanFilesSoon(boardId: string) {
+  window.clearTimeout(cleanTimer)
+  // après l'enregistrement en ligne de la suppression
+  cleanTimer = window.setTimeout(() => {
+    flushAll()
+      .then(() => cleanFilesOf(boardId))
+      .catch(() => {})
+  }, 2500)
+}
+
+/** Au démarrage : la place des fichiers supprimés avant (autres appareils, anciennes versions) */
+async function cleanAllFiles() {
+  for (const b of get().boards.filter((x) => x.cloud).slice(0, 40)) await cleanFilesOf(b.id).catch(() => {})
 }
 
 async function uploadFilesOf(boardId: string, data: BoardData) {
@@ -840,7 +913,9 @@ export async function startSync() {
     await refreshBoards()
     const joined = await handleJoin()
     if (!joined) await openBoard(get().boardId)
-    refreshOtherBoards().then(() => refreshStorage())
+    refreshOtherBoards()
+      .then(() => refreshStorage())
+      .then(() => window.setTimeout(() => cleanAllFiles().catch(() => {}), 5000))
     set({ sync: pendingDb.size ? 'syncing' : 'ok' })
   } catch (e) {
     console.error(e)
