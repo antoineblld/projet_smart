@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
 import { onCardPointerDown } from '../interactions'
-import { addCard, addColumn, deleteCard, deleteColumn, moveColumn, openCard, renameColumn, updateCard } from '../kanban'
+import { COLOR_SWATCHES } from '../boards'
+import { addCard, addColumn, deleteCard, deleteColumn, moveColumn, openCard, renameColumn, setColumnColor, updateCard } from '../kanban'
 import { openMenu, showToast, useBoard } from '../store'
 import type { KanbanCard, KanbanColumn, KanbanNode } from '../types'
 import { KANBAN_COL_W, dueState, formatDue } from '../utils'
@@ -64,7 +65,8 @@ const KCard = memo(function KCard({
   const taskDrop = useBoard((s) => s.taskDrop?.taskId === card.id)
   return (
     <div
-      className={cls('kcard', { dragging, dimmed, done: !!card.done, flash, 'task-drop': taskDrop })}
+      className={cls('kcard', { dragging, dimmed, done: !!card.done, flash, 'task-drop': taskDrop, colored: !!card.color })}
+      style={card.color ? { ['--cc' as string]: card.color } : undefined}
       data-kcard={card.id}
       data-task={`${kanbanId}:${card.id}`}
       onPointerDown={(e) => onCardPointerDown(e, kanbanId, card.id)}
@@ -75,6 +77,13 @@ const KCard = memo(function KCard({
         openMenu(e.clientX, e.clientY, [
           { label: 'Ouvrir', action: () => openCard(kanbanId, card.id) },
           { label: card.done ? 'Marquer comme à faire' : 'Marquer comme terminée', action: () => updateCard(kanbanId, card.id, { done: !card.done }) },
+          'sep',
+          { heading: 'Couleur de la carte' },
+          {
+            swatches: COLOR_SWATCHES,
+            value: card.color ?? 'none',
+            onPick: (c) => updateCard(kanbanId, card.id, { color: c === 'none' ? undefined : c }),
+          },
           'sep',
           { label: 'Supprimer la carte', danger: true, action: () => deleteCard(kanbanId, card.id) },
         ])
@@ -135,6 +144,13 @@ function KColumn({ kanbanId, col, index, count }: { kanbanId: string; col: Kanba
       { label: 'Déplacer à gauche', disabled: index === 0, action: () => moveColumn(kanbanId, col.id, -1) },
       { label: 'Déplacer à droite', disabled: index === count - 1, action: () => moveColumn(kanbanId, col.id, 1) },
       'sep',
+      { heading: 'Couleur de la colonne' },
+      {
+        swatches: COLOR_SWATCHES,
+        value: col.color ?? 'none',
+        onPick: (c) => setColumnColor(kanbanId, col.id, c === 'none' ? undefined : c),
+      },
+      'sep',
       {
         label: 'Supprimer la colonne',
         danger: true,
@@ -147,7 +163,12 @@ function KColumn({ kanbanId, col, index, count }: { kanbanId: string; col: Kanba
   }
 
   return (
-    <div className={cls('kcol', { 'drop-over': drop >= 0 })} data-kcol={col.id} data-kanban={kanbanId}>
+    <div
+      className={cls('kcol', { 'drop-over': drop >= 0, colored: !!col.color })}
+      style={col.color ? { ['--kc' as string]: col.color } : undefined}
+      data-kcol={col.id}
+      data-kanban={kanbanId}
+    >
       <div className="kcol-head">
         {renaming ? (
           <InlineInput

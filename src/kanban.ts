@@ -178,3 +178,7 @@ export function detachFromTask(widgetId: string, taskId: string, refId: string) 
     }),
   )
 }
+
+export function setColumnColor(kanbanId: string, colId: string, color: string | undefined) {
+  commit((d) => editKanban(d, kanbanId, (cols) => cols.map((c) => (c.id === colId ? { ...c, color } : c))))
+}

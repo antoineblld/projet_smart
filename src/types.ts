@@ -40,6 +40,10 @@ export interface FileNode extends BaseNode {
   /** taille d'affichage pour les images (miniature) */
   w?: number
   h?: number
+  /** document (PDF, Excel, Word…) affiché ouvert sur le tableau, et sa taille */
+  embed?: boolean
+  dw?: number
+  dh?: number
 }
 
 export type NoteColor = 'default' | 'yellow' | 'green' | 'blue' | 'pink' | 'purple'
@@ -67,12 +71,14 @@ export interface KanbanCard {
   done?: boolean
   /** éléments du tableau joints à la tâche (dossiers, fichiers…) */
   refs?: string[]
+  color?: string
 }
 
 export interface KanbanColumn {
   id: string
   title: string
   cards: KanbanCard[]
+  color?: string
 }
 
 export interface KanbanNode extends BaseNode {

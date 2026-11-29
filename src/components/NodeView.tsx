@@ -5,7 +5,9 @@ import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodySize, countChildren, formatCount, isImageNode } from '../utils'
 import { FolderPanel } from './FolderPanel'
 import { FileDoc, IconChevron, IconComment, MacFolder } from './Icons'
+import { docKind } from '../docs'
 import { CalendarBody } from './Calendar'
+import { DocCard } from './DocView'
 import { KanbanBody } from './Kanban'
 import { BookmarkBody, ChecklistBody, FrameBody, NoteBody, TextBody } from './Widgets'
 import { Collapse, RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
@@ -32,9 +34,12 @@ function NameLabel({ node, editing, sub, width }: { node: BoardNode; editing: bo
 }
 
 /** Zone sensible le long d'un bord ou dans un coin (8 px de part et d'autre du bord) */
+// Au doigt, des zones plus larges pour attraper facilement les bords
+const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
+
 function edgeStyle(d: ResizeDir, w: number, h: number): React.CSSProperties {
-  const t = 8
-  const c = 16
+  const t = COARSE ? 16 : 8
+  const c = COARSE ? 34 : 18
   switch (d) {
     case 'e':
       return { left: w - t, top: c / 2, width: t * 2, height: Math.max(0, h - c) }
@@ -56,6 +61,7 @@ function edgeStyle(d: ResizeDir, w: number, h: number): React.CSSProperties {
 }
 
 const WIDGETS = new Set(['note', 'kanban', 'checklist', 'frame', 'text', 'bookmark', 'calendar'])
+const isWidget = (n: BoardNode) => WIDGETS.has(n.kind) || (n.kind === 'file' && !!n.embed)
 
 export const NodeView = memo(function NodeView({ id }: { id: string }) {
   const node = useBoard((s) => s.data.nodes[id])
@@ -116,6 +122,10 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
       )
       break
     case 'file': {
+      if (node.embed && docKind(node)) {
+        content = <DocCard node={node} w={size.w} h={size.h} />
+        break
+      }
       const image = isImageNode(node)
       content = (
         <>
@@ -153,7 +163,7 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
   return (
     <div
       className={cls('node', `node-${node.kind}`, {
-        'node-widget': WIDGETS.has(node.kind),
+        'node-widget': isWidget(node),
         selected,
         dragging,
         dimmed,

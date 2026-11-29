@@ -1,5 +1,6 @@
 import type React from 'react'
 import { getBlobUrl } from './blobs'
+import { docKind } from './docs'
 import { filesToItems, importItems } from './importer'
 import { addColumn, attachToTask, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
 import {
@@ -525,6 +526,11 @@ export function showNodeMenu(e: React.MouseEvent, id: string) {
         break
       case 'file':
         items.push({ label: 'Aperçu', shortcut: 'Espace', action: () => openItem(id) })
+        if (docKind(n) && n.parentId === null)
+          items.push({
+            label: n.embed ? 'Afficher en icône' : 'Afficher ouvert sur le tableau',
+            action: () => setNodeProps([id], { embed: !n.embed }),
+          })
         items.push({ label: 'Télécharger', action: () => downloadNode(n) })
         items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
         break
@@ -676,11 +682,12 @@ export type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 /** Bords proposés : tous pour les images, gauche/droite pour le reste (la hauteur suit le contenu). */
 export function resizeDirs(n: BoardNode): ResizeDir[] {
   if (!isResizable(n)) return []
-  return isImageNode(n) ? ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] : ['e', 'w']
+  return isImageNode(n) || (n.kind === 'file' && n.embed) ? ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] : ['e', 'w']
 }
 
 function widthOf(n: BoardNode, fallback: number) {
   if (n.kind === 'kanban') return n.colW ? 24 + n.columns.length * (n.colW + 10) + 96 : fallback
+  if (n.kind === 'file' && n.embed) return n.dw ?? fallback
   return 'w' in n && n.w ? n.w : fallback
 }
 
@@ -711,9 +718,9 @@ export function onResizeDown(e: React.PointerEvent, id: string, dir: ResizeDir) 
       const corner = dir.length === 2
       patch((d) =>
         updateNodes(d, [id], (n) => {
-          const next = resized(n, w, h, start, !corner || ev.shiftKey)
+          const next = resized(n, w, h, start, !corner || ev.shiftKey || (n.kind === 'file' && !!n.embed))
           const nw = widthOf(next, start.w)
-          const nh = next.kind === 'file' && next.h ? next.h : start.h
+          const nh = next.kind === 'file' ? ((next.embed ? next.dh : next.h) ?? start.h) : start.h
           return {
             ...next,
             x: dir.includes('w') ? Math.round(x0 + (start.w - nw)) : next.x,

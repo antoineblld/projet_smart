@@ -42,6 +42,12 @@ export const DEFAULT_LABELS: Label[] = [
 
 export const LABEL_COLORS = ['#E5484D', '#F76808', '#E5A800', '#30A46C', '#12A594', '#0A7AFF', '#3E63DD', '#8E4EC6', '#D6409F', '#8E8E93']
 
+/** Pastilles « couleur » des menus (Kanban…) : « aucune » puis la palette */
+export const COLOR_SWATCHES: { id: string; title: string; color?: string }[] = [
+  { id: 'none', title: 'Aucune' },
+  ...LABEL_COLORS.map((c) => ({ id: c, title: c, color: c })),
+]
+
 export const BOARD_ICONS = ['📋', '📁', '💡', '🎯', '🚀', '📚', '💼', '🎨', '🧪', '🏠', '✈️', '⭐️']
 
 const get = useBoard.getState

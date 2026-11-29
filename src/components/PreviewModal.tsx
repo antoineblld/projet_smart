@@ -4,7 +4,10 @@ import { downloadNode } from '../interactions'
 import { setNoteText, useBoard } from '../store'
 import type { BoardNode, FileNode, NoteNode } from '../types'
 import { childrenOf, extOf, formatSize, previewType } from '../utils'
-import { FileDoc, IconClose, IconDownload, IconLeft, IconRight } from './Icons'
+import { docKind } from '../docs'
+import { setNodeProps } from '../store'
+import { DocView } from './DocView'
+import { FileDoc, IconClose, IconDownload, IconExpand, IconLeft, IconRight } from './Icons'
 
 const close = () => useBoard.setState({ previewId: null })
 
@@ -38,6 +41,12 @@ function TextPreview({ node }: { node: FileNode }) {
 function FilePreview({ node }: { node: FileNode }) {
   const url = useBlobUrl(node.blobId)
   const type = previewType(node)
+  if (docKind(node) === 'sheet' || docKind(node) === 'word' || docKind(node) === 'pdf')
+    return (
+      <div className="pv-doc">
+        <DocView node={node} />
+      </div>
+    )
   if (type === 'text') return <TextPreview node={node} />
   if (type === 'none' || !url) {
     return (
@@ -137,6 +146,18 @@ export function PreviewModal() {
             {meta && <span className="pv-meta">{meta}</span>}
           </div>
           <div className="pv-actions">
+            {node.kind === 'file' && docKind(node) && node.parentId === null && (
+              <button
+                className="btn sm"
+                onClick={() => {
+                  setNodeProps([node.id], { embed: !node.embed })
+                  close()
+                }}
+                title={node.embed ? 'Revenir à l’icône' : 'Afficher le document ouvert sur le tableau'}
+              >
+                <IconExpand width={13} height={13} /> {node.embed ? 'Afficher en icône' : 'Afficher sur le tableau'}
+              </button>
+            )}
             {node.kind === 'file' && (
               <button className="icon-btn" onClick={() => downloadNode(node)} title="Télécharger">
                 <IconDownload />

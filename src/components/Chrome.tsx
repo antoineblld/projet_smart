@@ -280,7 +280,7 @@ export function ContextMenu() {
               {it.swatches.map((sw) => (
                 <button
                   key={sw.id}
-                  className={cls('swatch', { active: it.value === sw.id, emoji: !!sw.emoji })}
+                  className={cls('swatch', { active: it.value === sw.id, emoji: !!sw.emoji, none: sw.id === 'none' })}
                   style={sw.color ? { background: sw.color } : undefined}
                   title={sw.title}
                   onClick={() => {

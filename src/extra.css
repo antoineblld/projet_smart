@@ -3411,3 +3411,432 @@ body {
     opacity: 0.6;
   }
 }
+
+/* ---------- Poignées arrondies qui épousent les bords ---------- */
+
+.rz::after {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+/* Pastilles au milieu des bords */
+.rz-e::after,
+.rz-w::after,
+.rz-n::after,
+.rz-s::after {
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-solid), 0 1px 4px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+.rz-e::after,
+.rz-w::after {
+  width: 5px;
+  height: 26px;
+}
+
+.rz-n::after,
+.rz-s::after {
+  width: 26px;
+  height: 5px;
+}
+
+.rz-e:hover::after,
+.rz-w:hover::after,
+.rz-n:hover::after,
+.rz-s:hover::after {
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+/* Coins : un arc arrondi qui suit l'angle de l'élément */
+.rz-ne::after,
+.rz-nw::after,
+.rz-se::after,
+.rz-sw::after {
+  width: 15px;
+  height: 15px;
+  border-color: var(--accent);
+  border-style: solid;
+  border-width: 0;
+  background: transparent;
+  filter: drop-shadow(0 0 1.5px var(--surface-solid)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
+}
+
+.rz-nw::after {
+  left: calc(50% - 1.5px);
+  top: calc(50% - 1.5px);
+  border-top-width: 3.5px;
+  border-left-width: 3.5px;
+  border-top-left-radius: 11px;
+}
+
+.rz-ne::after {
+  left: calc(50% - 13.5px);
+  top: calc(50% - 1.5px);
+  border-top-width: 3.5px;
+  border-right-width: 3.5px;
+  border-top-right-radius: 11px;
+}
+
+.rz-se::after {
+  left: calc(50% - 13.5px);
+  top: calc(50% - 13.5px);
+  border-bottom-width: 3.5px;
+  border-right-width: 3.5px;
+  border-bottom-right-radius: 11px;
+}
+
+.rz-sw::after {
+  left: calc(50% - 1.5px);
+  top: calc(50% - 13.5px);
+  border-bottom-width: 3.5px;
+  border-left-width: 3.5px;
+  border-bottom-left-radius: 11px;
+}
+
+/* Visibles quand l'élément est sélectionné ; au survol d'un bord, sa poignée apparaît */
+.rz::after {
+  opacity: 0;
+}
+
+.node.selected .rz::after,
+.rz:hover::after {
+  opacity: 1;
+}
+
+/* Au doigt : poignées plus grosses */
+@media (pointer: coarse) {
+  .rz-e::after,
+  .rz-w::after {
+    width: 8px;
+    height: 40px;
+  }
+  .rz-n::after,
+  .rz-s::after {
+    width: 40px;
+    height: 8px;
+  }
+  .rz-ne::after,
+  .rz-nw::after,
+  .rz-se::after,
+  .rz-sw::after {
+    width: 22px;
+    height: 22px;
+    border-radius: 0;
+  }
+  .rz-nw::after {
+    left: calc(50% - 2px);
+    top: calc(50% - 2px);
+    border-top-width: 5px;
+    border-left-width: 5px;
+    border-top-left-radius: 14px;
+  }
+  .rz-ne::after {
+    left: calc(50% - 20px);
+    top: calc(50% - 2px);
+    border-top-width: 5px;
+    border-right-width: 5px;
+    border-top-right-radius: 14px;
+  }
+  .rz-se::after {
+    left: calc(50% - 20px);
+    top: calc(50% - 20px);
+    border-bottom-width: 5px;
+    border-right-width: 5px;
+    border-bottom-right-radius: 14px;
+  }
+  .rz-sw::after {
+    left: calc(50% - 2px);
+    top: calc(50% - 20px);
+    border-bottom-width: 5px;
+    border-left-width: 5px;
+    border-bottom-left-radius: 14px;
+  }
+}
+
+/* ---------- Couleurs du Kanban ---------- */
+
+.kcol.colored {
+  background: color-mix(in srgb, var(--kc) 16%, var(--col-bg));
+  box-shadow: inset 0 3px 0 var(--kc);
+}
+
+.kcol.colored .kcol-title {
+  color: color-mix(in srgb, var(--kc) 70%, var(--text));
+}
+
+.kcol.colored .kcol-count {
+  background: color-mix(in srgb, var(--kc) 22%, transparent);
+}
+
+.kcard.colored {
+  border-left: 4px solid var(--cc);
+  background: color-mix(in srgb, var(--cc) 10%, var(--surface-solid));
+}
+
+.swatch.none {
+  position: relative;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+}
+
+.swatch.none::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  bottom: 2px;
+  width: 1.5px;
+  background: var(--danger);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.card-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Lecteur de documents ---------- */
+
+.doc-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.doc-head {
+  flex: none;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-open {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.doc-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  background: var(--col-bg);
+}
+
+.doc-status {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* PDF : pages blanches avec une ombre, comme sur une table de lecture */
+.pdf-view {
+  padding: 12px;
+}
+
+.pdf-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.pdf-page {
+  display: block;
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 6px 18px rgba(0, 0, 0, 0.12);
+  animation: fade 0.3s ease-out;
+}
+
+/* Tableur */
+.sheet-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.sheet-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface-solid);
+}
+
+.sheet {
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.sheet th,
+.sheet td {
+  min-width: 64px;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.sheet td.num {
+  text-align: right;
+}
+
+.sheet thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--col-bg);
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.sheet tbody th {
+  position: sticky;
+  left: 0;
+  min-width: 36px;
+  background: var(--col-bg);
+  color: var(--muted);
+  font-weight: 500;
+  text-align: center;
+}
+
+.sheet .sheet-corner {
+  left: 0;
+  z-index: 2;
+  min-width: 36px;
+}
+
+.sheet tbody tr:first-child td {
+  font-weight: 600;
+}
+
+.sheet-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  overflow-x: auto;
+  border-top: 1px solid var(--border);
+  background: var(--col-bg);
+}
+
+.sheet-tabs button {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sheet-tabs button.on {
+  background: var(--surface-solid);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+/* Word : une page claire, lisible */
+.word-page {
+  max-width: 760px;
+  margin: 12px auto;
+  padding: 36px 40px;
+  border-radius: 4px;
+  background: #fff;
+  color: #1d1d1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 6px 18px rgba(0, 0, 0, 0.12);
+  font-family: 'Charter', 'Georgia', serif;
+  font-size: 15px;
+  line-height: 1.6;
+  user-select: text;
+  word-break: break-word;
+}
+
+.word-page h1,
+.word-page h2,
+.word-page h3 {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  line-height: 1.25;
+}
+
+.word-page table {
+  border-collapse: collapse;
+  margin: 12px 0;
+}
+
+.word-page td,
+.word-page th {
+  padding: 4px 8px;
+  border: 1px solid #d0d0d6;
+}
+
+.word-page img {
+  max-width: 100%;
+  height: auto;
+}
+
+.word-page a {
+  color: #0a62d0;
+}
+
+.doc-text {
+  margin: 0;
+  padding: 14px 16px;
+  font: 12.5px/1.55 ui-monospace, 'SF Mono', Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+  background: var(--surface-solid);
+  min-height: 100%;
+  user-select: text;
+}
+
+/* Dans l'aperçu en grand */
+.pv-doc {
+  align-self: stretch;
+  width: 100%;
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  background: var(--col-bg);
+}
+
+.pv-doc .sheet-view {
+  height: calc(100vh - 120px);
+}
+
+.pv-actions {
+  align-items: center;
+}
+
+.pv-actions .btn.sm {
+  gap: 6px;
+}

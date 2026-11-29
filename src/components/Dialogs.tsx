@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LABEL_COLORS, addLabel, deleteLabel, updateLabel } from '../boards'
+import { COLOR_SWATCHES, LABEL_COLORS, addLabel, deleteLabel, updateLabel } from '../boards'
 import { deleteCard, deleteEvent, findCard, moveCard, updateCard, updateEvent } from '../kanban'
 import { addComment, deleteComment, markRead, openMenu, showToast, toggleTag, useBoard } from '../store'
 import type { CalendarEvent, KanbanCard } from '../types'
@@ -225,6 +225,20 @@ export function CardEditor() {
           <button className="chip-add" onClick={() => useBoard.setState({ labelManager: true })} title="Gérer les étiquettes">
             <IconPlus width={12} height={12} />
           </button>
+        </div>
+      </div>
+      <div className="card-field">
+        <span className="card-label">Couleur</span>
+        <div className="card-swatches">
+          {COLOR_SWATCHES.map((sw) => (
+            <button
+              key={sw.id}
+              className={cls('swatch', { active: (draft.color ?? 'none') === sw.id, none: sw.id === 'none' })}
+              style={sw.color ? { background: sw.color } : undefined}
+              title={sw.title}
+              onClick={() => setDraft({ ...draft, color: sw.id === 'none' ? undefined : sw.id })}
+            />
+          ))}
         </div>
       </div>
       <div className="card-row">

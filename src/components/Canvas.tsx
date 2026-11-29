@@ -23,11 +23,18 @@ function dotsStyle(x: number, y: number, zoom: number): React.CSSProperties {
 }
 
 /** Le panneau sous le pointeur peut-il défiler dans ce sens ? */
-function scrollableUnder(target: EventTarget | null, dy: number) {
-  const el = (target as HTMLElement | null)?.closest?.('.panel-scroll') as HTMLElement | null
-  if (!el) return false
-  if (el.scrollHeight <= el.clientHeight) return false
-  return dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1
+function scrollableUnder(target: EventTarget | null, dx: number, dy: number) {
+  let el = target as HTMLElement | null
+  // remonte jusqu'à une zone qui peut défiler dans ce sens (contenu d'un dossier, document…)
+  while (el && !el.classList?.contains('canvas')) {
+    if (el.matches?.('.panel-scroll, .doc-scroll, .sheet-wrap')) {
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (el.scrollWidth > el.clientWidth && (dx < 0 ? el.scrollLeft > 0 : el.scrollLeft + el.clientWidth < el.scrollWidth - 1)) return true
+      } else if (el.scrollHeight > el.clientHeight && (dy < 0 ? el.scrollTop > 0 : el.scrollTop + el.clientHeight < el.scrollHeight - 1)) return true
+    }
+    el = el.parentElement
+  }
+  return false
 }
 
 /** Éléments qui portent l'étiquette (avec les dossiers qui les contiennent). */
@@ -69,7 +76,7 @@ export function Canvas() {
     const el = ref.current!
     const onWheel = (e: WheelEvent) => {
       const zooming = e.ctrlKey || e.metaKey
-      if (!zooming && scrollableUnder(e.target, e.deltaY)) return
+      if (!zooming && scrollableUnder(e.target, e.deltaX, e.deltaY)) return
       e.preventDefault()
       closeMenu()
       const k = e.deltaMode === 1 ? 16 : 1

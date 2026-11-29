@@ -27,6 +27,7 @@ export function bodySize(n: BoardNode, sizes: Record<string, Size>): Size {
     case 'folder':
       return { w: ICON_W, h: ICON_H }
     case 'file':
+      if (n.embed) return { w: n.dw ?? 440, h: n.dh ?? 560 }
       return n.w && n.h ? { w: n.w, h: n.h } : { w: ICON_W, h: ICON_H }
     case 'frame':
       return { w: n.w, h: n.h }
@@ -42,7 +43,16 @@ export const KANBAN_COL_W = 236
 
 /** Éléments dont on peut changer la taille avec la poignée */
 export function isResizable(n: BoardNode) {
-  return n.kind === 'note' || n.kind === 'checklist' || n.kind === 'bookmark' || n.kind === 'text' || n.kind === 'kanban' || n.kind === 'calendar' || isImageNode(n)
+  return (
+    n.kind === 'note' ||
+    n.kind === 'checklist' ||
+    n.kind === 'bookmark' ||
+    n.kind === 'text' ||
+    n.kind === 'kanban' ||
+    n.kind === 'calendar' ||
+    (n.kind === 'file' && !!n.embed) ||
+    isImageNode(n)
+  )
 }
 
 /** Nouvelle taille d'un élément pendant un redimensionnement. `free` : sans garder les proportions (images). */
@@ -50,6 +60,7 @@ export function resized(n: BoardNode, w: number, h: number, start: Size, free: b
   const r = Math.round
   switch (n.kind) {
     case 'file': {
+      if (n.embed) return { ...n, dw: clamp(r(w), 260, 2000), dh: clamp(r(h), 220, 2400) }
       if (!n.w || !n.h) return n
       if (!free) {
         const k = Math.max(w / start.w, h / start.h)
@@ -82,6 +93,7 @@ export function resized(n: BoardNode, w: number, h: number, start: Size, free: b
 export function resetSize(n: BoardNode): BoardNode {
   switch (n.kind) {
     case 'file': {
+      if (n.embed) return { ...n, dw: undefined, dh: undefined }
       if (!n.w || !n.h) return n
       const k = 200 / Math.max(n.w, n.h)
       return { ...n, w: Math.round(n.w * k), h: Math.round(n.h * k) }
@@ -108,7 +120,7 @@ export function bodyRect(n: BoardNode, sizes: Record<string, Size>): Rect {
 export function linkRect(n: BoardNode, sizes: Record<string, Size>): Rect {
   const r = bodyRect(n, sizes)
   if (n.kind === 'folder') return { x: r.x - 30, y: r.y, w: r.w + 30, h: r.h + 36 }
-  if (n.kind === 'file') return { x: r.x, y: r.y, w: r.w, h: r.h + 24 }
+  if (n.kind === 'file' && !n.embed) return { x: r.x, y: r.y, w: r.w, h: r.h + 24 }
   return r
 }
 
@@ -332,7 +344,7 @@ export function previewType(n: FileNode): PreviewType {
 }
 
 export function isImageNode(n: BoardNode): n is FileNode & { w: number; h: number } {
-  return n.kind === 'file' && !!n.w && !!n.h
+  return n.kind === 'file' && !!n.w && !!n.h && !n.embed
 }
 
 const nf1 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
