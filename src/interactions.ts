@@ -44,6 +44,11 @@ import {
   ICON_W,
   NOTE_W,
   bodyRect,
+  bodySize,
+  isImageNode,
+  isResizable,
+  resetSize,
+  resized,
   canMoveInto,
   maxZ,
   normalizeUrl,
@@ -555,6 +560,8 @@ export function showNodeMenu(e: React.MouseEvent, id: string) {
     }
   }
 
+  if (!many && isResizable(n))
+    items.push({ label: 'Taille par défaut', action: () => (isImageNode(n) ? resetImageSize(id) : commit((d) => updateNodes(d, [id], resetSize))) })
   if (!many) items.push({ label: n.comments?.length ? `Commentaires (${n.comments.length})…` : 'Commenter…', action: () => set({ commentsFor: id }) })
   if (sel.every((x) => TAGGABLE.has(s.data.nodes[x]?.kind))) {
     items.push({ label: 'Étiquettes…', action: () => set({ tagPicker: sel }) })
@@ -660,4 +667,80 @@ export function onCalItemDown(
       else if (item.card) updateCard(item.card.kanbanId, item.card.cardId, { due: drop.date })
     },
   })
+}
+
+// ---------- Redimensionner un élément en attrapant ses bords (comme une fenêtre) ----------
+
+export type ResizeDir = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+
+/** Bords proposés : tous pour les images, gauche/droite pour le reste (la hauteur suit le contenu). */
+export function resizeDirs(n: BoardNode): ResizeDir[] {
+  if (!isResizable(n)) return []
+  return isImageNode(n) ? ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] : ['e', 'w']
+}
+
+function widthOf(n: BoardNode, fallback: number) {
+  if (n.kind === 'kanban') return n.colW ? 24 + n.columns.length * (n.colW + 10) + 96 : fallback
+  return 'w' in n && n.w ? n.w : fallback
+}
+
+export function onResizeDown(e: React.PointerEvent, id: string, dir: ResizeDir) {
+  if (e.button !== 0) return
+  e.stopPropagation()
+  e.preventDefault()
+  closeMenu()
+  const s = get()
+  const n0 = s.data.nodes[id]
+  if (!n0) return
+  set({ selection: [id], selectedLink: null })
+  const start = bodySize(n0, s.sizes)
+  const x0 = n0.x
+  const y0 = n0.y
+  trackPointer(e, {
+    threshold: 1,
+    onStart: begin,
+    onMove(ev, dx, dy) {
+      const z = get().viewport.zoom
+      let w = start.w
+      let h = start.h
+      if (dir.includes('e')) w = start.w + dx / z
+      if (dir.includes('w')) w = start.w - dx / z
+      if (dir.includes('s')) h = start.h + dy / z
+      if (dir.includes('n')) h = start.h - dy / z
+      // un coin garde les proportions (Maj : libre) ; un bord seul change une seule dimension
+      const corner = dir.length === 2
+      patch((d) =>
+        updateNodes(d, [id], (n) => {
+          const next = resized(n, w, h, start, !corner || ev.shiftKey)
+          const nw = widthOf(next, start.w)
+          const nh = next.kind === 'file' && next.h ? next.h : start.h
+          return {
+            ...next,
+            x: dir.includes('w') ? Math.round(x0 + (start.w - nw)) : next.x,
+            y: dir.includes('n') ? Math.round(y0 + (start.h - nh)) : next.y,
+          }
+        }),
+      )
+    },
+    onEnd: (_ev, started) => started && end(),
+  })
+}
+
+/** Image : retrouve ses proportions d'origine (même après un recadrage), 200 px sur le plus grand côté. */
+async function resetImageSize(id: string) {
+  const n = get().data.nodes[id]
+  if (n?.kind !== 'file') return
+  const url = await getBlobUrl(n.blobId)
+  if (!url) return commit((d) => updateNodes(d, [id], resetSize))
+  const img = new Image()
+  img.src = url
+  try {
+    await img.decode()
+  } catch {
+    return commit((d) => updateNodes(d, [id], resetSize))
+  }
+  const k = Math.min(1, 200 / Math.max(img.naturalWidth, img.naturalHeight))
+  const w = Math.max(48, Math.round(img.naturalWidth * k))
+  const h = Math.max(48, Math.round(img.naturalHeight * k))
+  commit((d) => updateNodes(d, [id], (x) => ({ ...x, w, h })))
 }

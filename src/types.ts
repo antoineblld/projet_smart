@@ -48,11 +48,14 @@ export interface NoteNode extends BaseNode {
   kind: 'note'
   text: string
   color?: NoteColor
+  /** largeur choisie (redimensionnement) */
+  w?: number
 }
 
 export interface BookmarkNode extends BaseNode {
   kind: 'bookmark'
   url: string
+  w?: number
 }
 
 export interface KanbanCard {
@@ -75,6 +78,8 @@ export interface KanbanColumn {
 export interface KanbanNode extends BaseNode {
   kind: 'kanban'
   columns: KanbanColumn[]
+  /** largeur des colonnes (redimensionnement) */
+  colW?: number
 }
 
 export interface ChecklistItem {
@@ -87,6 +92,7 @@ export interface ChecklistItem {
 export interface ChecklistNode extends BaseNode {
   kind: 'checklist'
   items: ChecklistItem[]
+  w?: number
 }
 
 export type FrameColor = 'gray' | 'blue' | 'green' | 'yellow' | 'red' | 'purple'
@@ -104,6 +110,7 @@ export interface TextNode extends BaseNode {
   kind: 'text'
   text: string
   size: TextSize
+  w?: number
 }
 
 export interface CalendarEvent {
@@ -120,6 +127,7 @@ export interface CalendarEvent {
 export interface CalendarNode extends BaseNode {
   kind: 'calendar'
   events: CalendarEvent[]
+  w?: number
 }
 
 export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode | CalendarNode

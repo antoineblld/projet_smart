@@ -3,7 +3,7 @@ import { onCardPointerDown } from '../interactions'
 import { addCard, addColumn, deleteCard, deleteColumn, moveColumn, openCard, renameColumn, updateCard } from '../kanban'
 import { openMenu, showToast, useBoard } from '../store'
 import type { KanbanCard, KanbanColumn, KanbanNode } from '../types'
-import { dueState, formatDue } from '../utils'
+import { KANBAN_COL_W, dueState, formatDue } from '../utils'
 import { IconCalendar, IconKanban, IconLines, IconMore, IconPlus } from './Icons'
 import { TaskRefs } from './TaskRefs'
 import { InlineInput, RenameInput, cls, stop, useFilterTag, useLabels, useMeasure } from './common'
@@ -192,7 +192,7 @@ export function KanbanBody({ node, editing }: { node: KanbanNode; editing: boole
   useMeasure(node.id, ref)
   const total = node.columns.reduce((n, c) => n + c.cards.length, 0)
   return (
-    <div ref={ref} className="body widget kanban">
+    <div ref={ref} className="body widget kanban" style={{ ['--col-w' as string]: `${node.colW ?? KANBAN_COL_W}px` }}>
       <header className="widget-head">
         <IconKanban className="widget-icon" />
         {editing ? (

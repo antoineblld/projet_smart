@@ -53,7 +53,11 @@ export function CalendarBody({ node, editing }: { node: CalendarNode; editing: b
   const title = monthFmt.format(month)
 
   return (
-    <div ref={ref} className="body widget calendar">
+    <div
+      ref={ref}
+      className="body widget calendar"
+      style={{ width: node.w ?? 840, ['--cell-h' as string]: `${Math.round((node.w ?? 840) / 9.1)}px` }}
+    >
       <header className="widget-head">
         <IconCalendar className="widget-icon" />
         {editing ? (

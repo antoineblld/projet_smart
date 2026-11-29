@@ -30,8 +30,72 @@ export function bodySize(n: BoardNode, sizes: Record<string, Size>): Size {
       return n.w && n.h ? { w: n.w, h: n.h } : { w: ICON_W, h: ICON_H }
     case 'frame':
       return { w: n.w, h: n.h }
+    default: {
+      if (sizes[n.id]) return sizes[n.id]
+      const d = AUTO_DEFAULT[n.kind]!
+      return 'w' in n && n.w ? { w: n.w, h: d.h } : d
+    }
+  }
+}
+
+export const KANBAN_COL_W = 236
+
+/** Éléments dont on peut changer la taille avec la poignée */
+export function isResizable(n: BoardNode) {
+  return n.kind === 'note' || n.kind === 'checklist' || n.kind === 'bookmark' || n.kind === 'text' || n.kind === 'kanban' || n.kind === 'calendar' || isImageNode(n)
+}
+
+/** Nouvelle taille d'un élément pendant un redimensionnement. `free` : sans garder les proportions (images). */
+export function resized(n: BoardNode, w: number, h: number, start: Size, free: boolean): BoardNode {
+  const r = Math.round
+  switch (n.kind) {
+    case 'file': {
+      if (!n.w || !n.h) return n
+      if (!free) {
+        const k = Math.max(w / start.w, h / start.h)
+        w = start.w * k
+        h = start.h * k
+      }
+      return { ...n, w: clamp(r(w), 40, 2400), h: clamp(r(h), 40, 2400) }
+    }
+    case 'note':
+      return { ...n, w: clamp(r(w), 140, 1000) }
+    case 'checklist':
+      return { ...n, w: clamp(r(w), 180, 1000) }
+    case 'bookmark':
+      return { ...n, w: clamp(r(w), 180, 800) }
+    case 'text':
+      return { ...n, w: clamp(r(w), 80, 1400) }
+    case 'calendar':
+      return { ...n, w: clamp(r(w), 560, 2000) }
+    case 'kanban': {
+      // largeur totale = marges + colonnes + espaces + bouton « Colonne »
+      const cols = Math.max(1, n.columns.length)
+      return { ...n, colW: clamp(r((w - 24 - 10 * cols - 96) / cols), 170, 520) }
+    }
     default:
-      return sizes[n.id] ?? AUTO_DEFAULT[n.kind]!
+      return n
+  }
+}
+
+/** Revient à la taille par défaut. */
+export function resetSize(n: BoardNode): BoardNode {
+  switch (n.kind) {
+    case 'file': {
+      if (!n.w || !n.h) return n
+      const k = 200 / Math.max(n.w, n.h)
+      return { ...n, w: Math.round(n.w * k), h: Math.round(n.h * k) }
+    }
+    case 'kanban':
+      return { ...n, colW: undefined }
+    case 'note':
+    case 'checklist':
+    case 'bookmark':
+    case 'text':
+    case 'calendar':
+      return { ...n, w: undefined }
+    default:
+      return n
   }
 }
 

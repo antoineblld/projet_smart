@@ -3304,3 +3304,110 @@ body {
   width: max-content;
   max-width: none;
 }
+
+/* ---------- Redimensionnement par les bords ---------- */
+
+.kcol {
+  width: var(--col-w, 236px);
+}
+
+.cal-cell {
+  min-height: var(--cell-h, 92px);
+}
+
+.text-block.sized {
+  max-width: none;
+}
+
+.text-block.sized .text-input {
+  width: 100%;
+  max-width: none;
+}
+
+.rz {
+  position: absolute;
+  z-index: 2;
+}
+
+.rz-e,
+.rz-w {
+  cursor: ew-resize;
+}
+
+.rz-n,
+.rz-s {
+  cursor: ns-resize;
+}
+
+.rz-nw,
+.rz-se {
+  cursor: nwse-resize;
+}
+
+.rz-ne,
+.rz-sw {
+  cursor: nesw-resize;
+}
+
+/* Trait bleu sur le bord survolé */
+.rz::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.rz-e::after,
+.rz-w::after {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+}
+
+.rz-n::after,
+.rz-s::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+}
+
+/* Coins : petit carré */
+.rz-ne::after,
+.rz-nw::after,
+.rz-se::after,
+.rz-sw::after {
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  background: var(--surface-solid);
+}
+
+.rz:hover::after,
+.node.selected .rz-ne::after,
+.node.selected .rz-nw::after,
+.node.selected .rz-se::after,
+.node.selected .rz-sw::after {
+  opacity: 1;
+}
+
+.node.dragging .rz {
+  display: none;
+}
+
+/* Au doigt : zones plus larges (et visibles quand l'élément est sélectionné) */
+@media (hover: none) {
+  .node.selected .rz-e::after,
+  .node.selected .rz-w::after {
+    opacity: 0.6;
+  }
+}

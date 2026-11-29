@@ -61,7 +61,7 @@ export function NoteBody({ node, editing }: { node: NoteNode; editing: boolean }
   const ref = useRef<HTMLDivElement>(null)
   useMeasure(node.id, ref)
   return (
-    <div ref={ref} className={cls('body note-card', node.color && node.color !== 'default' && `note-${node.color}`)} style={{ width: NOTE_W }}>
+    <div ref={ref} className={cls('body note-card', node.color && node.color !== 'default' && `note-${node.color}`)} style={{ width: node.w ?? NOTE_W }}>
       {editing ? (
         <AutoTextarea
           initial={node.text}
@@ -92,7 +92,7 @@ export function TextBody({ node, editing }: { node: TextNode; editing: boolean }
   const ref = useRef<HTMLDivElement>(null)
   useMeasure(node.id, ref)
   return (
-    <div ref={ref} className={cls('body text-block', `text-${node.size}`, { editing })}>
+    <div ref={ref} className={cls('body text-block', `text-${node.size}`, { editing, sized: !!node.w })} style={node.w ? { width: node.w } : undefined}>
       {editing ? (
         <AutoTextarea
           initial={node.text}
@@ -146,7 +146,7 @@ export function ChecklistBody({ node, editing }: { node: ChecklistNode; editing:
   const done = node.items.filter((i) => i.done).length
   const total = node.items.length
   return (
-    <div ref={ref} className="body widget checklist" style={{ width: CHECKLIST_W }}>
+    <div ref={ref} className="body widget checklist" style={{ width: node.w ?? CHECKLIST_W }}>
       <header className="widget-head">
         <IconChecklist className="widget-icon" />
         {editing ? (
@@ -255,7 +255,7 @@ export function BookmarkBody({ node, editing }: { node: BookmarkNode; editing: b
   for (const ch of host) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0
   const hue = HUES[hash % HUES.length]
   return (
-    <div ref={ref} className="body bookmark" style={{ width: BOOKMARK_W }}>
+    <div ref={ref} className="body bookmark" style={{ width: node.w ?? BOOKMARK_W }}>
       <span className="bm-avatar" style={{ background: `hsl(${hue} 70% 52%)` }}>
         {host.charAt(0).toUpperCase()}
       </span>

@@ -1,5 +1,5 @@
 import { memo, useRef, useState } from 'react'
-import { onLinkHandleDown, onNodePointerDown, openItem, showNodeMenu } from '../interactions'
+import { onLinkHandleDown, onNodePointerDown, onResizeDown, openItem, resizeDirs, showNodeMenu, type ResizeDir } from '../interactions'
 import { toggleExpanded, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { ICON_H, ICON_W, bodySize, countChildren, formatCount, isImageNode } from '../utils'
@@ -29,6 +29,30 @@ function NameLabel({ node, editing, sub, width }: { node: BoardNode; editing: bo
       ) : null}
     </div>
   )
+}
+
+/** Zone sensible le long d'un bord ou dans un coin (8 px de part et d'autre du bord) */
+function edgeStyle(d: ResizeDir, w: number, h: number): React.CSSProperties {
+  const t = 8
+  const c = 16
+  switch (d) {
+    case 'e':
+      return { left: w - t, top: c / 2, width: t * 2, height: Math.max(0, h - c) }
+    case 'w':
+      return { left: -t, top: c / 2, width: t * 2, height: Math.max(0, h - c) }
+    case 's':
+      return { left: c / 2, top: h - t, width: Math.max(0, w - c), height: t * 2 }
+    case 'n':
+      return { left: c / 2, top: -t, width: Math.max(0, w - c), height: t * 2 }
+    case 'se':
+      return { left: w - c / 2 - 2, top: h - c / 2 - 2, width: c + 4, height: c + 4 }
+    case 'sw':
+      return { left: -c / 2 - 2, top: h - c / 2 - 2, width: c + 4, height: c + 4 }
+    case 'ne':
+      return { left: w - c / 2 - 2, top: -c / 2 - 2, width: c + 4, height: c + 4 }
+    case 'nw':
+      return { left: -c / 2 - 2, top: -c / 2 - 2, width: c + 4, height: c + 4 }
+  }
 }
 
 const WIDGETS = new Set(['note', 'kanban', 'checklist', 'frame', 'text', 'bookmark', 'calendar'])
@@ -186,6 +210,15 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
           <span>Commenter</span>
         </button>
       )}
+      {resizeDirs(node).map((d) => (
+        <div
+          key={d}
+          className={`rz rz-${d}`}
+          style={edgeStyle(d, size.w, size.h)}
+          onPointerDown={(e) => onResizeDown(e, id, d)}
+          onDoubleClick={stop}
+        />
+      ))}
       {!isFrame && (
         <div
           className="link-handle"
