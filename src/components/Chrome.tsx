@@ -327,7 +327,8 @@ export function Toast() {
       {toast.undo && (
         <button
           onClick={() => {
-            undo()
+            if (toast.onUndo) toast.onUndo()
+            else undo()
             hideToast()
           }}
         >
@@ -357,11 +358,14 @@ export function DragGhost() {
   const cal = useBoard((s) => s.calDrag)
   if (boardDrag && dragged)
     return (
-      <div className="ghost" style={{ left: boardDrag.x + 12, top: boardDrag.y + 8 }}>
+      <div className="ghost board-ghost" style={{ left: boardDrag.x + 12, top: boardDrag.y + 8 }}>
         <span className="row-icon">
           <MiniBoard icon={dragged.icon} />
         </span>
-        <span className="ghost-name">{dragged.title || 'Sans titre'}</span>
+        <span className="ghost-lines">
+          <span className="ghost-name">{dragged.title || 'Sans titre'}</span>
+          {boardDrag.hint && <span className="ghost-hint">{boardDrag.hint}</span>}
+        </span>
       </div>
     )
   if (cal)

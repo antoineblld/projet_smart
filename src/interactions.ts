@@ -1,6 +1,6 @@
 import type React from 'react'
 import { getBlobUrl } from './blobs'
-import { openLinkedBoard, renameBoard } from './boards'
+import { nestBoards, openLinkedBoard, renameBoard } from './boards'
 import { docKind } from './docs'
 import { filesToItems, importItems } from './importer'
 import { addColumn, attachToTask, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
@@ -194,6 +194,32 @@ export function longPress(e: React.PointerEvent, open: (x: number, y: number) =>
   return { cancel: () => window.clearTimeout(t), fired: () => fired }
 }
 
+let heldAt = 0
+/** Vrai juste après un appui long : le doigt qui se lève ne compte pas comme un clic. */
+export const justHeld = () => Date.now() - heldAt < 600
+
+/** Appui long au doigt sur une ligne (menu latéral…) : ouvre son menu ; annulé si le doigt bouge (défilement). */
+export function holdForMenu(e: React.PointerEvent, open: (x: number, y: number) => void) {
+  if (e.pointerType !== 'touch') return
+  const x0 = e.clientX
+  const y0 = e.clientY
+  const lp = longPress(e, (x, y) => {
+    heldAt = Date.now()
+    open(x, y)
+  })
+  const move = (ev: PointerEvent) => Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8 && stop()
+  const stop = () => {
+    lp.cancel()
+    if (lp.fired()) heldAt = Date.now()
+    window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerup', stop)
+    window.removeEventListener('pointercancel', stop)
+  }
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', stop)
+  window.addEventListener('pointercancel', stop)
+}
+
 export const fakeMouse = (x: number, y: number) =>
   ({ clientX: x, clientY: y, preventDefault() {}, stopPropagation() {} }) as unknown as React.MouseEvent
 
@@ -344,29 +370,102 @@ export function onRowPointerDown(e: React.PointerEvent, id: string) {
   })
 }
 
-// ---------- Glisser un tableau du menu latéral sur le tableau ouvert ----------
+// ---------- Glisser un tableau du menu latéral : dans un autre tableau du menu, ou sur le tableau ouvert ----------
 
 let boardDragEnd = 0
 /** Vrai juste après un glisser : le clic qui suit ne doit pas ouvrir le tableau. */
 export const boardJustDragged = () => Date.now() - boardDragEnd < 350
 
-export function onBoardRowPointerDown(e: React.PointerEvent, boardId: string) {
-  // Au doigt, le menu défile : on passe par « Poser sur le tableau ouvert » (appui long)
+/** Ligne glissée dans l'arborescence du menu */
+export interface RowNest {
+  /** chemin de la ligne glissée dans l'arborescence */
+  key: string
+  /** tableau qui contient la ligne (null : premier niveau) */
+  from: string | null
+  /** peut-elle aller dans ce tableau ? (null : au premier niveau) */
+  allowed: (to: string | null) => boolean
+}
+
+/** Ligne du menu sous le pointeur ('root' : zone vide de la liste = premier niveau) ; undefined hors du menu */
+function sidebarTarget(x: number, y: number): { key: string; id: string } | 'root' | null | undefined {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const row = el.closest<HTMLElement>('[data-sb-key]')
+    if (row) return { key: row.dataset.sbKey!, id: row.dataset.sbBoard! }
+    if (el.closest('.sb-list')) return 'root'
+    if (el.closest('.sidebar')) return null
+  }
+  return undefined
+}
+
+const boardTitle = (id: string | null) => {
+  const s = get()
+  return (id === s.boardId ? s.data.title : s.boards.find((b) => b.id === id)?.title) || 'Sans titre'
+}
+
+export function onBoardRowPointerDown(e: React.PointerEvent, boardId: string, nest?: RowNest) {
+  // Au doigt, le menu défile : on passe par son menu (appui long) « Ranger dans… » / « Poser sur le tableau ouvert »
   if (e.button !== 0 || e.pointerType === 'touch') return
+  const inMenu = (x: number, y: number) => {
+    const t = nest ? sidebarTarget(x, y) : undefined
+    if (t === undefined) return undefined
+    const to = t === 'root' ? null : t?.id
+    if (!t || to === boardId || !nest!.allowed(to!)) return { t, to, ok: false }
+    return { t, to, ok: true }
+  }
+  const update = (ev: PointerEvent) => {
+    const src = nest?.key
+    const m = inMenu(ev.clientX, ev.clientY)
+    if (m) {
+      const over = m.ok ? (m.t === 'root' ? 'root' : (m.t as { key: string }).key) : null
+      const hint = m.ok ? (m.to ? `Ranger dans « ${boardTitle(m.to)} »` : `Sortir de « ${boardTitle(nest!.from)} »`) : undefined
+      set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY, over, hint, src }, dropTarget: null })
+      return
+    }
+    const hit = hitTest(ev.clientX, ev.clientY, [])
+    const hint = hit && boardId !== get().boardId ? 'Poser un raccourci ici' : undefined
+    set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY, over: null, hint, src }, dropTarget: hit && hit !== 'canvas' ? hit.folder : null })
+  }
+  // Près du haut ou du bas de la liste, elle défile toute seule (pour atteindre un tableau caché)
+  let last: PointerEvent | null = null
+  let raf = 0
+  const autoScroll = () => {
+    raf = 0
+    const list = document.querySelector<HTMLElement>('.sidebar .sb-list')
+    if (!list || !last || !nest) return
+    const r = list.getBoundingClientRect()
+    const { clientX: x, clientY: y } = last
+    if (x < r.left || x > r.right) return
+    const edge = 36
+    const v = y < r.top + edge && y > r.top - 30 ? y - (r.top + edge) : y > r.bottom - edge && y < r.bottom + 30 ? y - (r.bottom - edge) : 0
+    if (!v) return
+    const before = list.scrollTop
+    list.scrollTop += Math.max(-12, Math.min(12, v / 3))
+    if (list.scrollTop === before) return
+    update(last)
+    raf = requestAnimationFrame(autoScroll)
+  }
   trackPointer(e, {
     threshold: 6,
     onStart(ev) {
       closeMenu()
-      set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY } })
+      set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY, src: nest?.key } })
     },
     onMove(ev) {
-      const hit = hitTest(ev.clientX, ev.clientY, [])
-      set({ boardDrag: { id: boardId, x: ev.clientX, y: ev.clientY }, dropTarget: hit && hit !== 'canvas' ? hit.folder : null })
+      last = ev
+      update(ev)
+      if (!raf) raf = requestAnimationFrame(autoScroll)
     },
     onEnd(ev, started) {
+      cancelAnimationFrame(raf)
       if (!started) return
       boardDragEnd = Date.now()
       set({ boardDrag: null, dropTarget: null })
+      const m = inMenu(ev.clientX, ev.clientY)
+      if (m) {
+        // Lâché sur sa propre ligne, son parent actuel ou hors des lignes : rien ; dans un tableau qu'il contient : explication
+        if (m.ok || (m.to && m.to !== boardId && m.to !== nest!.from)) nestBoards([{ id: boardId, from: nest!.from }], m.to ?? null)
+        return
+      }
       const hit = hitTest(ev.clientX, ev.clientY, [])
       if (!hit) return
       placeBoardLink(boardId, hit === 'canvas' ? screenToWorld(get().viewport, ev.clientX, ev.clientY) : null, hit === 'canvas' ? null : hit.folder)

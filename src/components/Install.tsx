@@ -22,7 +22,7 @@ export function InstallBanner() {
   }
   return (
     <div className="install-banner ui-layer" role="region" aria-label="Installer l'application">
-      <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={36} height={36} />
+      <img src={`${import.meta.env.BASE_URL}icon-192.png?v=2`} alt="" width={36} height={36} />
       <span>
         <b>Installer Tableau</b>
         <small>Sur l’écran d’accueil, en plein écran, même hors connexion</small>

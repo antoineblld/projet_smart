@@ -752,6 +752,13 @@ function installHooks() {
     }
     savePending()
   }
+  boardHooks.edited = (id, change) => {
+    // Tableau pas encore en ligne (tout juste créé) : la modification part dès qu'il y est
+    const p: Patch = { nodes: change.nodes, deleted: change.deleted, links: change.links, deletedLinks: change.deletedLinks }
+    queueDb(id, p)
+    // Ceux qui ont ce tableau ouvert le voient tout de suite
+    watchChannels.get(id)?.send({ type: 'broadcast', event: 'patch', payload: { ...p, board: id } }).catch(() => {})
+  }
   boardHooks.opened = (id) => {
     openBoard(id).catch((e) => {
       console.error(e)

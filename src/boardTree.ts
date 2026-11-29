@@ -22,6 +22,8 @@ export interface BoardTree {
   byKey: Map<string, TreeRow>
   /** tableaux qui contiennent chaque tableau */
   parents: Map<string, string[]>
+  /** tableaux contenus par chaque tableau (sans les tuiles « retour » qui feraient une boucle) */
+  kids: Map<string, string[]>
   /** place principale de chaque tableau */
   primaryKey: Map<string, string>
   /** au moins un tableau en contient un autre */
@@ -98,7 +100,21 @@ export function buildBoardTree(
     rows,
     byKey: new Map(rows.map((r) => [r.key, r])),
     parents,
+    kids,
     primaryKey,
     nested: rows.some((r) => r.kids.length > 0),
   }
+}
+
+/** Tous les tableaux rangés sous `id`, à n'importe quelle profondeur */
+export function treeDescendants(tree: BoardTree, id: string): Set<string> {
+  const out = new Set<string>()
+  const stack = [...(tree.kids.get(id) ?? [])]
+  while (stack.length) {
+    const k = stack.pop()!
+    if (out.has(k)) continue
+    out.add(k)
+    stack.push(...(tree.kids.get(k) ?? []))
+  }
+  return out
 }

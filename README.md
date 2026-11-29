@@ -71,4 +71,4 @@ Les données restent sur l'ordinateur, dans le navigateur utilisé (IndexedDB). 
 - `src/interactions.ts` : glisser-déposer, liens, menus contextuels
 - `src/components/` : tableau, éléments, menu latéral, recherche, fenêtres
 - `scripts/` : création de `Tableau.app` et petit serveur local
-- `assets/icon.svg` : logo de l'application
+- `assets/icon.svg` : logo de l'application (`npm run icons` refait toutes les icônes à partir de lui, puis `npm run app` pour celle de `Tableau.app`)

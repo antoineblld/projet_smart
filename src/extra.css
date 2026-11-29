@@ -4194,3 +4194,110 @@ body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ---------- Ranger un tableau dans un autre en le glissant dans le menu ---------- */
+
+.sb-row {
+  -webkit-touch-callout: none;
+  transition: background 0.2s, box-shadow 0.2s, opacity 0.25s;
+}
+
+/* tableau survolé pendant le glisser : c'est lui qui va recevoir celui qu'on tient */
+.sb-row.drop-into {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+/* la ligne d'où part le glisser s'efface un peu */
+.sb-row.drag-src {
+  opacity: 0.4;
+}
+
+/* tableau tout juste rangé : il s'éclaire à sa nouvelle place puis s'éteint doucement */
+.sb-row.flash {
+  animation: sb-flash 1.9s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@keyframes sb-flash {
+  0%,
+  35% {
+    background-color: var(--accent-soft);
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+  }
+}
+
+/* zone « premier niveau » : visible seulement en glissant un tableau rangé */
+.sb-root-drop {
+  margin: 10px 2px 2px;
+  padding: 12px 10px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  animation: sb-drop-in 0.4s cubic-bezier(0.22, 0.8, 0.24, 1);
+  transition: border-color 0.2s, color 0.2s, background-image 0.2s;
+}
+
+.sb-root-drop.on {
+  border-color: var(--accent);
+  background-image: linear-gradient(var(--accent-soft), var(--accent-soft));
+  color: var(--accent);
+}
+
+@keyframes sb-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* fantôme du tableau glissé : ce qui arrivera si on le lâche ici */
+.board-ghost .ghost-lines {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ghost-hint {
+  overflow: hidden;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* fenêtre « Ranger dans… » */
+.picker-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.picker-top .picker-icon {
+  border-color: transparent;
+  background: var(--hover);
+  color: var(--text);
+}
+
+.picker-row:disabled {
+  cursor: default;
+}
+
+.picker-row:disabled:hover {
+  background: transparent;
+}
+
+.picker-row.here .picker-text b {
+  color: var(--muted);
+}
+
+.picker-here {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent);
+}

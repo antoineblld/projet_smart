@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   BoardData,
+  BoardLinkNode,
   BoardMeta,
   BoardNode,
   CalendarNode,
@@ -54,6 +55,14 @@ export interface ToastState {
   id: number
   message: string
   undo?: boolean
+  /** « Annuler » propre à l'action (sinon : l'historique du tableau ouvert) */
+  onUndo?: () => void
+}
+
+/** Un tableau à ranger, et le tableau d'où il part (null : premier niveau) */
+export interface NestMove {
+  id: string
+  from: string | null
 }
 
 export interface DialogState {
@@ -143,7 +152,12 @@ interface State {
   /** tableaux traversés en ouvrant des raccourcis (pour revenir en arrière) */
   boardTrail: string[]
   boardPicker: { x: number; y: number } | null
-  boardDrag: { id: string; x: number; y: number } | null
+  /** tableau glissé depuis le menu ; `over` : ligne du menu visée (« root » : premier niveau) */
+  boardDrag: { id: string; x: number; y: number; over?: string | null; hint?: string; src?: string } | null
+  /** fenêtre « Ranger dans… » */
+  nestPicker: { moves: NestMove[] } | null
+  /** tableaux qui viennent d'être rangés : le menu les montre (déplie, fait défiler, éclaire) */
+  revealBoards: { ids: string[]; parent: string | null; seq: number } | null
 }
 
 export interface StorageInfo {
@@ -247,6 +261,8 @@ export const useBoard = create<State>(() => ({
   boardTrail: [],
   boardPicker: null,
   boardDrag: null,
+  nestPicker: null,
+  revealBoards: null,
 }))
 
 const get = useBoard.getState
@@ -337,20 +353,32 @@ export function viewportCenterWorld() {
 }
 
 /** Cherche une place libre autour de `at` pour ne pas poser un élément sur un autre. */
-export function freeSpot(at: { x: number; y: number }, w = ICON_W, h = ICON_H + 36) {
-  const { data, sizes } = get()
-  const rects = Object.values(data.nodes)
-    .filter((n) => n.parentId === null && n.kind !== 'frame')
-    .map((n) => linkRect(n, sizes))
-  const fits = (x: number, y: number) => !rects.some((r) => rectsIntersect({ x: x - 20, y: y - 20, w: w + 40, h: h + 40 }, r))
+export function freeSpot(at: { x: number; y: number }, w = ICON_W, h = ICON_H + 36, inData?: BoardData) {
+  const { data: current, sizes, viewport: vp, sidebarOpen } = get()
+  const data = inData ?? current
   // Visible à l'écran (hors menu latéral et barres) ?
-  const { viewport: vp, sidebarOpen } = get()
   const left = sidebarOpen && window.innerWidth > 760 ? 284 : 0
   const visible = (x: number, y: number) => {
     const sx = x * vp.zoom + vp.x
     const sy = y * vp.zoom + vp.y
     return sx >= left + 12 && sy >= 64 && sx + w * vp.zoom <= window.innerWidth - 12 && sy + h * vp.zoom <= window.innerHeight - 76
   }
+  return freeSpotIn(data, sizes, at, w, h, visible)
+}
+
+/** Place libre dans un tableau quelconque (aussi un tableau fermé : tailles estimées). */
+export function freeSpotIn(
+  data: BoardData,
+  sizes: Record<string, Size>,
+  at: { x: number; y: number },
+  w = ICON_W,
+  h = ICON_H + 36,
+  visible: (x: number, y: number) => boolean = () => true,
+) {
+  const rects = Object.values(data.nodes)
+    .filter((n) => n.parentId === null && n.kind !== 'frame')
+    .map((n) => linkRect(n, sizes))
+  const fits = (x: number, y: number) => !rects.some((r) => rectsIntersect({ x: x - 20, y: y - 20, w: w + 40, h: h + 40 }, r))
   const stepX = Math.min(w, 400) + 48
   const stepY = Math.min(h, 300) + 40
   // Ordre de préférence : à droite, à gauche, en dessous, au-dessus
@@ -426,8 +454,13 @@ export function createCalendar(at: { x: number; y: number }) {
 }
 
 /** Pose un raccourci vers un autre tableau. */
+/** Tuile « Tableau » (raccourci qui ouvre un autre tableau), pas encore posée */
+export function boardLinkNode(at: { x: number; y: number }, boardId: string, title: string, parentId: string | null = null): BoardLinkNode {
+  return { ...baseNode(at, parentId), kind: 'boardlink', name: title, boardId }
+}
+
 export function createBoardLink(at: { x: number; y: number }, boardId: string, title: string, parentId: string | null = null) {
-  return insertNode({ ...baseNode(at, parentId), kind: 'boardlink', name: title, boardId })
+  return insertNode(boardLinkNode(at, boardId, title, parentId))
 }
 
 export function createFrame(at: { x: number; y: number }, w = 640, h = 400, name = 'Zone') {
@@ -579,9 +612,10 @@ export function reverseLink(id: string) {
 let toastTimer: number | undefined
 let toastSeq = 0
 
-export function showToast(message: string, undoable = false) {
+/** `undoable` : bouton « Annuler » (true : annule la dernière modification du tableau ouvert) */
+export function showToast(message: string, undoable: boolean | (() => void) = false) {
   window.clearTimeout(toastTimer)
-  set({ toast: { id: ++toastSeq, message, undo: undoable } })
+  set({ toast: { id: ++toastSeq, message, undo: !!undoable, onUndo: typeof undoable === 'function' ? undoable : undefined } })
   toastTimer = window.setTimeout(() => set({ toast: null }), 4500)
 }
 

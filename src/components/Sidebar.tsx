@@ -2,8 +2,9 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { exportBoards, importBackup } from '../backup'
 import { buildBoardTree, type TreeRow } from '../boardTree'
-import { BOARD_ICONS, createBoard, deleteBoards, duplicateBoards, renameBoard, setBoardIcon, switchBoard } from '../boards'
-import { boardJustDragged, onBoardRowPointerDown, pickFiles, placeBoardLink } from '../interactions'
+import { BOARD_ICONS, canNest, createBoard, deleteBoards, duplicateBoards, nestBoards, renameBoard, setBoardIcon, switchBoard } from '../boards'
+import { boardJustDragged, fakeMouse, holdForMenu, justHeld, onBoardRowPointerDown, pickFiles, placeBoardLink } from '../interactions'
+import type { NestMove } from '../store'
 import { askText, confirmDialog, openMenu, readPref, setSidebar, useBoard, writePref } from '../store'
 import type { BoardData, BoardMeta } from '../types'
 import { boardLinksOf, normalize, timeAgo } from '../utils'
@@ -20,6 +21,7 @@ import {
   IconUpload,
   IconUsers,
   IconGear,
+  IconMoveInto,
 } from './Icons'
 import { AccountSection } from './CloudUI'
 import { StorageGauge } from './Storage'
@@ -74,6 +76,12 @@ export function Sidebar() {
   const me = useBoard((s) => s.account?.id)
   const trail = useBoard((s) => s.boardTrail)
   const currentLinks = useBoard(useShallow((s) => liveLinks(s.data)))
+  /** glisser en cours : ligne visée (« root » : premier niveau) et ligne glissée */
+  const dragOver = useBoard((s) => s.boardDrag?.over ?? null)
+  const dragSrc = useBoard((s) => s.boardDrag?.src ?? null)
+  const reveal = useBoard((s) => s.revealBoards)
+  /** lignes qui viennent d'être rangées (éclairées un instant) */
+  const [flashKeys, setFlashKeys] = useState<string[]>([])
   const [query, setQuery] = useState('')
   /** ligne en cours de renommage (chemin dans l'arborescence) */
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -121,6 +129,49 @@ export function Sidebar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, currentKey])
 
+  // Pendant un glisser, un tableau replié survolé un moment s'ouvre (comme les dossiers du Finder)
+  useEffect(() => {
+    const row = dragOver && dragOver !== 'root' ? tree.byKey.get(dragOver) : undefined
+    if (!row?.kids.length || !collapsed.has(row.id)) return
+    const t = window.setTimeout(() => {
+      const next = new Set(collapsed)
+      next.delete(row.id)
+      saveCollapsed(next)
+    }, 700)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragOver])
+
+  // Tableaux tout juste rangés : on déplie leur nouvelle place, on la fait défiler à l'écran et on les éclaire
+  useEffect(() => {
+    if (!reveal || !open) return
+    const parentKey = reveal.parent ? tree.primaryKey.get(reveal.parent) : undefined
+    const parentRow = parentKey ? tree.byKey.get(parentKey) : undefined
+    const hidden = parentRow ? [...parentRow.path, parentRow.id].filter((p) => collapsed.has(p)) : []
+    if (hidden.length) {
+      const next = new Set(collapsed)
+      hidden.forEach((p) => next.delete(p))
+      saveCollapsed(next)
+    }
+    const keys = reveal.ids.flatMap((id) => {
+      const k = parentKey ? `${parentKey}/${id}` : id
+      const key = tree.byKey.has(k) ? k : tree.primaryKey.get(id)
+      return key ? [key] : []
+    })
+    setFlashKeys(keys)
+    // après l'animation d'ouverture (les lignes ont leur place définitive)
+    const t1 = window.setTimeout(
+      () => listRef.current?.querySelector('.sb-row.flash')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+      420,
+    )
+    const t2 = window.setTimeout(() => setFlashKeys([]), 2000)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reveal?.seq])
+
   if (!open) return null
 
   const byId = new Map(boards.map((b) => [b.id, b]))
@@ -137,9 +188,17 @@ export function Sidebar() {
     : [...new Set(tree.rows.filter((r) => !r.path.some((p) => collapsed.has(p))).map((r) => r.id))]
   const multi = selecting || selection.length > 0
   const setSelection = (ids: string[]) => useBoard.setState({ boardSelection: ids })
+  /** tableau qui contient un tableau à sa place principale (null : premier niveau) */
+  const primaryParent = (id: string) => {
+    const parts = tree.primaryKey.get(id)?.split('/') ?? []
+    return parts.length > 1 ? parts[parts.length - 2] : null
+  }
+  const askNest = (moves: NestMove[]) => useBoard.setState({ nestPicker: { moves } })
+  /** parent de la ligne glissée (pour la zone « premier niveau ») */
+  const dragParent = dragSrc?.includes('/') ? dragSrc.split('/').slice(-2)[0] : null
 
   const onRowClick = (e: React.MouseEvent, id: string, path: string[]) => {
-    if (boardJustDragged()) return
+    if (boardJustDragged() || justHeld()) return
     if (e.metaKey || e.ctrlKey || (multi && !e.shiftKey)) {
       setSelection(selection.includes(id) ? selection.filter((x) => x !== id) : [...selection, id])
       anchor.current = id
@@ -159,12 +218,13 @@ export function Sidebar() {
     if (window.innerWidth < 760) setSidebar(false)
   }
 
-  const rowMenu = (e: React.MouseEvent, b: BoardMeta, rowKey: string) => {
+  const rowMenu = (e: React.MouseEvent, b: BoardMeta, rowKey: string, from: string | null) => {
     e.preventDefault()
     const ids = selection.includes(b.id) && selection.length > 1 ? selection : [b.id]
     if (ids.length > 1) {
       openMenu(e.clientX, e.clientY, [
         { heading: `${ids.length} tableaux` },
+        { label: 'Ranger dans…', action: () => askNest(ids.map((id) => ({ id, from: primaryParent(id) }))) },
         { label: 'Dupliquer', action: () => duplicateBoards(ids) },
         { label: 'Exporter', action: () => exportBoards(ids) },
         'sep',
@@ -186,6 +246,9 @@ export function Sidebar() {
             },
           ]
         : []),
+      { label: 'Ranger dans…', action: () => askNest([{ id: b.id, from }]) },
+      ...(from ? [{ label: `Sortir de « ${titleById(from)} »`, action: () => nestBoards([{ id: b.id, from }], null) }] : []),
+      'sep' as const,
       ...(me ? [{ label: 'Partager…', action: () => useBoard.setState({ shareOpen: b.id }) }] : []),
       { label: 'Renommer', action: () => setRenaming(rowKey) },
       { label: 'Dupliquer', action: () => duplicateBoards([b.id]) },
@@ -232,6 +295,8 @@ export function Sidebar() {
     const count = b.id === boardId ? currentCount : b.count
     // En recherche (liste à plat) : on rappelle où le tableau est rangé
     const parent = searching ? tree.parents.get(b.id)?.[0] : undefined
+    /** tableau qui contient cette ligne : c'est de lui qu'elle sort si on la range ailleurs */
+    const from = searching ? primaryParent(b.id) : (path[path.length - 1] ?? null)
     return (
       <div
         key={key}
@@ -239,12 +304,28 @@ export function Sidebar() {
         aria-level={depth + 1}
         aria-selected={current}
         aria-expanded={row.kids ? row.open : undefined}
-        className={cls('sb-row', { current, checked })}
+        data-sb-key={key}
+        data-sb-board={b.id}
+        className={cls('sb-row', {
+          current,
+          checked,
+          'drop-into': dragOver === key,
+          'drag-src': dragSrc === key,
+          flash: flashKeys.includes(key),
+        })}
         onClick={(e) => renaming !== key && onRowClick(e, b.id, path)}
-        onPointerDown={(e) => renaming !== key && b.id !== boardId && onBoardRowPointerDown(e, b.id)}
-        title={b.id === boardId ? undefined : 'Glissez sur le tableau pour y poser un raccourci'}
+        onPointerDown={(e) => {
+          if (renaming === key) return
+          holdForMenu(e, (x, y) => rowMenu(fakeMouse(x, y), b, key, from))
+          onBoardRowPointerDown(e, b.id, { key, from, allowed: (to) => canNest(tree, { id: b.id, from }, to) })
+        }}
+        title={
+          b.id === boardId
+            ? 'Glissez-le sur un autre tableau de la liste pour l’y ranger'
+            : 'Glissez-le sur un tableau de la liste pour l’y ranger, ou sur le tableau ouvert pour y poser un raccourci'
+        }
         onDoubleClick={() => setRenaming(key)}
-        onContextMenu={(e) => rowMenu(e, b, key)}
+        onContextMenu={(e) => rowMenu(e, b, key, from)}
       >
         {multi && <span className={cls('sb-check', { on: checked })}>{checked && <IconCheck width={11} height={11} strokeWidth={2.4} />}</span>}
         {!searching &&
@@ -361,11 +442,25 @@ export function Sidebar() {
       <div ref={listRef} className={cls('sb-list', { selecting: multi })} role="tree" aria-multiselectable>
         {searching ? matches.map((b) => renderRow(b, { key: b.id, path: [], kids: 0, open: false, current: b.id === boardId })) : tree.rows.filter((r) => !r.path.length).map(renderBranch)}
         {searching && !matches.length && <div className="sb-empty">Aucun tableau ne correspond.</div>}
+        {/* En glissant un tableau rangé : déposé ici, il sort de son tableau */}
+        {dragParent && (
+          <div className={cls('sb-root-drop', { on: dragOver === 'root' })} aria-hidden>
+            Déposer ici pour le sortir de « {titleById(dragParent)} »
+          </div>
+        )}
       </div>
 
       {multi && (
         <div className="sb-actions">
           <span className="sb-count">{selection.length ? `${selection.length} sélectionné${selection.length > 1 ? 's' : ''}` : 'Aucune sélection'}</span>
+          <button
+            className="icon-btn"
+            disabled={!selection.length}
+            title="Ranger dans…"
+            onClick={() => askNest(selection.map((id) => ({ id, from: primaryParent(id) })))}
+          >
+            <IconMoveInto />
+          </button>
           <button className="icon-btn" disabled={!selection.length} title="Dupliquer" onClick={() => duplicateBoards(selection)}>
             <IconCopy />
           </button>

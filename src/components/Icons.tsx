@@ -308,6 +308,24 @@ export function MiniBoard({ icon }: { icon?: string }) {
   )
 }
 
+/** « Ranger dans… » : une flèche qui entre dans un tableau */
+export const IconMoveInto = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M2.5 2.5v4.25c0 1.1.9 2 2 2H10.5" />
+    <path d="M8.5 6.75 10.5 8.75 8.5 10.75" />
+    <path d="M6.5 5.25V4.5c0-1.1.9-2 2-2H12c1.1 0 2 .9 2 2V12c0 1.1-.9 2-2 2H8.5c-1.1 0-2-.9-2-2v-.75" />
+  </svg>
+)
+
+/** « Premier niveau » : tableaux posés les uns sur les autres, rangés nulle part */
+export const IconLayers = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M8 2.5 14 5.5 8 8.5 2 5.5z" />
+    <path d="M2 8.25 8 11.25 14 8.25" />
+    <path d="M2 10.75 8 13.75 14 10.75" />
+  </svg>
+)
+
 export const IconBoard = (p: P) => (
   <svg {...base(p)}>
     <rect x="2" y="2.5" width="12" height="11" rx="2.5" />

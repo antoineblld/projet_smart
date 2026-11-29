@@ -1,9 +1,10 @@
 // Plusieurs tableaux : sauvegarde locale (IndexedDB), changement de tableau, étiquettes.
 
+import { buildBoardTree, treeDescendants } from './boardTree'
 import { blobDelete, blobKeys, kvDelete, kvGet, kvSet } from './db'
-import { emptyBoard, showToast, useBoard } from './store'
-import type { BoardData, BoardMeta, Label, Viewport } from './types'
-import { boardLinksOf, sameLinks, uid } from './utils'
+import { boardLinkNode, commit, emptyBoard, flash, freeSpot, freeSpotIn, showToast, useBoard, viewportCenterWorld, type NestMove } from './store'
+import type { BoardData, BoardMeta, BoardNode, Label, Link, Viewport } from './types'
+import { ICON_H, ICON_W, boardLinksOf, maxZ, sameLinks, screenToWorld, uid } from './utils'
 
 export const INDEX_KEY = 'boards-index'
 const LABELS_KEY = 'labels'
@@ -18,6 +19,8 @@ export const boardHooks: {
   metaChanged?: (meta: BoardMeta, changes: { title?: string; icon?: string }) => void
   deleted?: (metas: BoardMeta[]) => Promise<void>
   opened?: (id: string) => void
+  /** un tableau fermé a été modifié sur cet appareil (tuile rangée…) : à envoyer en ligne */
+  edited?: (id: string, change: BoardChange) => void
 } = {}
 
 export interface BoardRecord {
@@ -398,6 +401,199 @@ export async function addBoards(records: { meta: Omit<BoardMeta, 'id'>; record: 
   set((s) => ({ boards: [...s.boards, ...metas] }))
   metas.forEach((m) => boardHooks.created?.(m))
   if (metas[0]) await switchBoard(metas[0].id)
+}
+
+// ---------- Ranger un tableau dans un autre (arborescence du menu) ----------
+
+/** Modification d'un tableau : éléments ajoutés (ou remplacés) et retirés, flèches aussi */
+export interface BoardChange {
+  nodes: Record<string, BoardNode>
+  deleted: string[]
+  links: Record<string, Link>
+  deletedLinks: string[]
+}
+
+const emptyChange = (): BoardChange => ({ nodes: {}, deleted: [], links: {}, deletedLinks: [] })
+const isEmptyChange = (c: BoardChange) => !Object.keys(c.nodes).length && !c.deleted.length && !Object.keys(c.links).length && !c.deletedLinks.length
+
+export function applyChange(d: BoardData, c: BoardChange): BoardData {
+  const nodes = { ...d.nodes }
+  for (const id of c.deleted) delete nodes[id]
+  Object.assign(nodes, c.nodes)
+  const links = { ...d.links }
+  for (const id of c.deletedLinks) delete links[id]
+  Object.assign(links, c.links)
+  return { ...d, nodes, links }
+}
+
+/** Modifie un tableau : celui ouvert passe par l'historique, un autre est enregistré (et envoyé en ligne) directement. */
+export async function changeBoard(id: string, change: BoardChange) {
+  if (isEmptyChange(change)) return
+  if (id === get().boardId) {
+    commit((d) => applyChange(d, change))
+    set((s) => ({ selection: s.selection.filter((x) => s.data.nodes[x]) }))
+    return
+  }
+  const meta = get().boards.find((b) => b.id === id)
+  if (!meta) return
+  const rec = await kvGet<BoardRecord>(boardKey(id))
+  const data = applyChange(rec?.data ?? get().otherBoards[id]?.data ?? emptyBoard(meta.title), change)
+  await kvSet(boardKey(id), { data, viewport: rec?.viewport ?? defaultViewport(), expanded: rec?.expanded ?? {} })
+  const s = get()
+  const o = s.otherBoards[id]
+  const otherBoards = o ? { ...s.otherBoards, [id]: { title: o.title, data: applyChange(o.data, change) } } : s.otherBoards
+  const fresh = otherBoards[id]?.data ?? data
+  set({
+    otherBoards,
+    boards: s.boards.map((b) =>
+      b.id === id ? { ...b, updatedAt: Date.now(), count: Object.keys(fresh.nodes).length, links: boardLinksOf(fresh) } : b,
+    ),
+  })
+  boardHooks.edited?.(id, change)
+}
+
+const titleOfBoard = (id: string) => {
+  const s = get()
+  return (id === s.boardId ? s.data.title : s.boards.find((b) => b.id === id)?.title) || 'Sans titre'
+}
+
+/** Arborescence du moment (le tableau ouvert compte avec ses tuiles actuelles) */
+export function currentBoardTree(linksOf?: (b: BoardMeta) => Record<string, number>) {
+  const s = get()
+  return buildBoardTree(
+    s.boards,
+    linksOf ?? ((b) => (b.id === s.boardId ? boardLinksOf(s.data) : (b.links ?? {}))),
+    (b) => titleOfBoard(b.id),
+  )
+}
+
+/** Copies d'un tableau où chercher ses tuiles : celui ouvert, sinon la copie en ligne et celle de l'appareil */
+async function boardCopies(id: string): Promise<{ copies: BoardData[]; viewport: Viewport }> {
+  const s = get()
+  if (id === s.boardId) return { copies: [s.data], viewport: s.viewport }
+  const rec = await kvGet<BoardRecord>(boardKey(id))
+  const copies = [get().otherBoards[id]?.data, rec?.data].filter((d): d is BoardData => !!d)
+  return { copies, viewport: rec?.viewport ?? defaultViewport() }
+}
+
+/** Peut-on ranger `id` (venant de `from`) dans `to` ? Pas dans lui-même ni dans un tableau qu'il contient. */
+export function canNest(tree: ReturnType<typeof currentBoardTree>, m: NestMove, to: string | null) {
+  if (to === null) return m.from !== null
+  return m.id !== to && m.from !== to && !treeDescendants(tree, m.id).has(to)
+}
+
+let revealSeq = 0
+
+/**
+ * Range des tableaux dans `to` (null : au premier niveau), comme on range un dossier dans le Finder :
+ * leur tuile quitte le tableau `from`, et `to` reçoit une tuile s'il n'en a pas déjà une.
+ * Un bouton « Annuler » remet tout comme avant.
+ */
+export async function nestBoards(moves: NestMove[], to: string | null) {
+  const s = get()
+  if (to && !s.boards.some((b) => b.id === to)) return
+  const tree = currentBoardTree()
+  const ids = new Set(moves.map((m) => m.id))
+  // Un tableau rangé dans un autre tableau déplacé voyage avec lui
+  const inside = new Set([...ids].flatMap((id) => [...treeDescendants(tree, id)]))
+  const seen = new Set<string>()
+  const valid = moves.filter((m) => {
+    if (seen.has(m.id) || inside.has(m.id) || !s.boards.some((b) => b.id === m.id)) return false
+    seen.add(m.id)
+    return canNest(tree, m, to)
+  })
+  if (!valid.length) {
+    if (to && moves.some((m) => m.id === to || treeDescendants(tree, m.id).has(to)))
+      showToast('Impossible de ranger un tableau dans lui-même ou dans un tableau qu’il contient')
+    return
+  }
+
+  const changes = new Map<string, BoardChange>()
+  const undos = new Map<string, BoardChange>()
+  const entry = (map: Map<string, BoardChange>, id: string) => {
+    if (!map.has(id)) map.set(id, emptyChange())
+    return map.get(id)!
+  }
+
+  // 1. Les tuiles quittent leur ancien tableau (avec les flèches qui y sont reliées)
+  for (const from of new Set(valid.map((m) => m.from).filter((f): f is string => !!f))) {
+    const leaving = new Set(valid.filter((m) => m.from === from).map((m) => m.id))
+    const { copies } = await boardCopies(from)
+    const ch = entry(changes, from)
+    const inv = entry(undos, from)
+    for (const d of copies)
+      for (const n of Object.values(d.nodes))
+        if (n.kind === 'boardlink' && leaving.has(n.boardId) && !(n.id in inv.nodes)) {
+          ch.deleted.push(n.id)
+          inv.nodes[n.id] = n
+        }
+    const gone = new Set(ch.deleted)
+    for (const d of copies)
+      for (const l of Object.values(d.links))
+        if ((gone.has(l.from) || gone.has(l.to)) && !(l.id in inv.links)) {
+          ch.deletedLinks.push(l.id)
+          inv.links[l.id] = l
+        }
+  }
+
+  // 2. Le nouveau tableau reçoit une tuile pour chacun (à une place libre, au centre de sa vue)
+  const placed: string[] = []
+  if (to) {
+    const { copies, viewport } = await boardCopies(to)
+    const open = to === get().boardId
+    let work = copies[0] ?? emptyBoard()
+    const has = new Set(copies.flatMap((d) => Object.values(d.nodes).flatMap((n) => (n.kind === 'boardlink' ? [n.boardId] : []))))
+    const c = open ? viewportCenterWorld() : screenToWorld(viewport, window.innerWidth / 2, window.innerHeight / 2)
+    const at = { x: c.x - ICON_W / 2, y: c.y - ICON_H / 2 }
+    const ch = entry(changes, to)
+    const inv = entry(undos, to)
+    for (const m of valid) {
+      if (has.has(m.id)) continue
+      has.add(m.id)
+      const p = open ? freeSpot(at, ICON_W, ICON_H + 36, work) : freeSpotIn(work, {}, at)
+      const node = { ...boardLinkNode(p, m.id, titleOfBoard(m.id)), z: maxZ(work) + 1 }
+      ch.nodes[node.id] = node
+      inv.deleted.push(node.id)
+      placed.push(node.id)
+      work = applyChange(work, { ...emptyChange(), nodes: { [node.id]: node } })
+    }
+
+    // Une tuile « retour » (vers un tableau au-dessus) peut renverser l'arbre : on vérifie le résultat avant
+    const after = currentBoardTree((b) => {
+      const now = b.id === get().boardId ? boardLinksOf(get().data) : (b.links ?? {})
+      const next = { ...now }
+      for (const m of valid) if (m.from === b.id) delete next[m.id]
+      if (b.id === to) for (const n of Object.values(ch.nodes)) if (n.kind === 'boardlink') next[n.boardId] = n.createdAt
+      return next
+    })
+    const stray = valid.find((m) => !(after.parents.get(m.id) ?? []).includes(to))
+    if (stray) {
+      showToast(`Impossible : « ${titleOfBoard(stray.id)} » contient un raccourci qui mène déjà à « ${titleOfBoard(to)} »`)
+      return
+    }
+  }
+
+  for (const [id, ch] of changes) await changeBoard(id, ch)
+  if (to === get().boardId && placed.length) {
+    set({ selection: placed })
+    flash(placed[0])
+  }
+
+  set({ revealBoards: { ids: valid.map((m) => m.id), parent: to, seq: ++revealSeq } })
+  const one = valid.length === 1
+  const what = one ? `« ${titleOfBoard(valid[0].id)} »` : `${valid.length} tableaux`
+  const from = valid[0].from
+  showToast(
+    to
+      ? `${what} rangé${one ? '' : 's'} dans « ${titleOfBoard(to)} »`
+      : one && from
+        ? `${what} sorti de « ${titleOfBoard(from)} »`
+        : `${what} remis au premier niveau`,
+    async () => {
+      for (const [id, ch] of undos) await changeBoard(id, ch)
+      set({ revealBoards: { ids: valid.map((m) => m.id), parent: from, seq: ++revealSeq } })
+    },
+  )
 }
 
 // ---------- Étiquettes ----------

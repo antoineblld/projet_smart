@@ -3,7 +3,8 @@
 // Fichiers de l'app (scripts, styles, icônes) : copie d'abord, sinon réseau.
 // Les données en ligne (Supabase) ne passent jamais par ce cache.
 
-const CACHE = 'tableau-v1'
+// v2 : nouveau logo (les anciennes icônes gardées en copie sont jetées)
+const CACHE = 'tableau-v2'
 const SCOPE = self.registration.scope
 
 const sameOriginUrls = (html) =>

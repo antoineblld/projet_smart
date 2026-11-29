@@ -1,57 +1,60 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="96 96 832 832">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#ECEFF4"/>
+    <!-- Fond : bleu vif qui tourne au violet, pour ressortir sur un Dock clair comme sombre -->
+    <linearGradient id="bg" x1="0.18" y1="0" x2="0.82" y2="1">
+      <stop offset="0" stop-color="#4F8DFF"/>
+      <stop offset="0.5" stop-color="#3D5DF2"/>
+      <stop offset="1" stop-color="#5B31D9"/>
     </linearGradient>
+    <radialGradient id="shine" cx="0.32" cy="0.1" r="0.8">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
     <pattern id="dots" width="56" height="56" patternUnits="userSpaceOnUse" x="16" y="16">
-      <circle cx="28" cy="28" r="4.6" fill="#C9D0DA"/>
+      <circle cx="28" cy="28" r="4.6" fill="#FFFFFF" fill-opacity="0.2"/>
     </pattern>
     <linearGradient id="fback" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#67AEF0"/>
-      <stop offset="1" stop-color="#4A93DE"/>
+      <stop offset="0" stop-color="#FFB340"/>
+      <stop offset="1" stop-color="#F08C14"/>
     </linearGradient>
     <linearGradient id="ffront" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#A9D7FD"/>
-      <stop offset="1" stop-color="#7EBDF6"/>
+      <stop offset="0" stop-color="#FFE38F"/>
+      <stop offset="1" stop-color="#FFC43D"/>
+    </linearGradient>
+    <linearGradient id="flow" gradientUnits="userSpaceOnUse" x1="470" y1="430" x2="640" y2="650">
+      <stop offset="0" stop-color="#7FE9FF"/>
+      <stop offset="1" stop-color="#FFFFFF"/>
     </linearGradient>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0B1030" flood-opacity="0.35"/>
     </filter>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2.6" flood-color="#1D3B66" flood-opacity="0.18"/>
+    <filter id="lift" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#12145C" flood-opacity="0.38"/>
     </filter>
-    <filter id="card" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#1D2B40" flood-opacity="0.16"/>
+    <filter id="soft" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="9" stdDeviation="11" flood-color="#12145C" flood-opacity="0.26"/>
+    </filter>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="11"/>
     </filter>
     <clipPath id="clip">
       <rect x="100" y="100" width="824" height="824" rx="186"/>
     </clipPath>
   </defs>
 
-  <!-- Fond : tableau blanc à points -->
-  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)" filter="url(#shadow)"/>
-  <rect x="100" y="100" width="824" height="824" fill="url(#dots)" clip-path="url(#clip)"/>
-  <rect x="100.5" y="100.5" width="823" height="823" rx="185.5" fill="none" stroke="#000" stroke-opacity="0.06"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#shine)"/>
 
-  <!-- Lien entre le dossier et la note -->
-  <path d="M470 430 C 610 430, 520 650, 640 650" fill="none" stroke="#0A7AFF" stroke-width="18" stroke-linecap="round"/>
-  <circle cx="470" cy="430" r="22" fill="#0A7AFF"/>
-  <circle cx="470" cy="430" r="9" fill="#FFFFFF"/>
-
-  <!-- Dossier façon Mac -->
-  <g transform="translate(168 250) scale(3.75)" filter="url(#soft)">
+  <path d="M470 430 C 610 430, 520 650, 640 650" fill="none" stroke="url(#flow)" stroke-width="26" stroke-linecap="round"/>
+  <g transform="translate(168 250) scale(3.75)">
     <path d="M8 3h20.4c1.9 0 3.2.6 4.4 1.9L36.2 8.6H80c3.3 0 6 2.7 6 6V58c0 3.3-2.7 6-6 6H8c-3.3 0-6-2.7-6-6V9c0-3.3 2.7-6 6-6z" fill="url(#fback)"/>
     <rect x="2" y="15" width="84" height="53" rx="5.5" fill="url(#ffront)"/>
-    <rect x="3" y="15.4" width="82" height="1.2" rx=".6" fill="#fff" opacity=".6"/>
   </g>
-
-  <!-- Note -->
-  <g transform="rotate(-4 720 660)" filter="url(#card)">
-    <rect x="585" y="545" width="270" height="235" rx="34" fill="#FFFFFF" stroke="#E1E5EB" stroke-width="3"/>
-    <rect x="620" y="590" width="74" height="24" rx="12" fill="#FFE1B8"/>
-    <rect x="620" y="636" width="196" height="16" rx="8" fill="#D4DAE2"/>
-    <rect x="620" y="672" width="196" height="16" rx="8" fill="#D4DAE2"/>
-    <rect x="620" y="708" width="120" height="16" rx="8" fill="#D4DAE2"/>
+  <g transform="rotate(-4 720 660)">
+    <rect x="585" y="545" width="270" height="235" rx="34" fill="#FFFFFF"/>
+    <rect x="620" y="590" width="74" height="24" rx="12" fill="#FF7FA3"/>
+    <rect x="620" y="636" width="196" height="16" rx="8" fill="#C9D3F5"/>
+    <rect x="620" y="672" width="196" height="16" rx="8" fill="#C9D3F5"/>
+    <rect x="620" y="708" width="120" height="16" rx="8" fill="#C9D3F5"/>
   </g>
 </svg>
