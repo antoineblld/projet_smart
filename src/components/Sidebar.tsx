@@ -7,6 +7,7 @@ import type { BoardMeta } from '../types'
 import { normalize, timeAgo } from '../utils'
 import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload, IconUsers, IconGear } from './Icons'
 import { AccountSection } from './CloudUI'
+import { StorageGauge } from './Storage'
 import { Chip, InlineInput, cls } from './common'
 
 function askDelete(ids: string[], titleOf: (id: string) => string) {
@@ -252,6 +253,7 @@ export function Sidebar() {
 
       </div>
 
+      <StorageGauge />
       <AccountSection />
 
       <div className="sb-foot">

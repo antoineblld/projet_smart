@@ -138,6 +138,19 @@ interface State {
   online: Peer[]
   otherBoards: Record<string, { title: string; data: BoardData }>
   popover: 'online' | 'notifs' | null
+  storage: StorageInfo | null
+  install: { available: boolean; ios: boolean; standalone: boolean; help: boolean }
+}
+
+export interface StorageInfo {
+  /** fichiers en ligne de tout le projet (octets) */
+  total?: number
+  /** dont ceux de mes tableaux */
+  mine?: number
+  /** calcul approximatif (fonction de la base pas encore installée) */
+  estimated?: boolean
+  /** stockage utilisé par l'app sur cet appareil */
+  device?: { usage: number; quota: number }
 }
 
 export type Theme = 'dark' | 'light' | 'auto'
@@ -225,6 +238,8 @@ export const useBoard = create<State>(() => ({
   online: [],
   otherBoards: {},
   popover: null,
+  storage: null,
+  install: { available: false, ios: false, standalone: false, help: false },
 }))
 
 const get = useBoard.getState

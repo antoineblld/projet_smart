@@ -1,4 +1,5 @@
 import { rememberBlob } from './blobs'
+import { refreshStorageSoon } from './cloud'
 import { blobPut } from './db'
 import { commit, showToast, toggleExpanded, useBoard } from './store'
 import type { BoardNode, FileNode, FolderNode } from './types'
@@ -168,6 +169,7 @@ export async function importItems(items: ImportItem[], opts: { parentId: string 
     return { ...d, nodes }
   })
   if (opts.parentId) toggleExpanded(opts.parentId, true)
+  refreshStorageSoon()
   useBoard.setState({ selection: tops.map((n) => n.id), selectedLink: null })
   if (total > 8 || opts.parentId) showToast(total === 1 ? '1 élément importé' : `${total} éléments importés`)
 }

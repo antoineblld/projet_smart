@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { loadApp } from './boards'
-import { initCloud, startSync } from './cloud'
+import { initCloud, refreshStorageSoon, startSync } from './cloud'
+import { initPwa } from './pwa'
 import { applyTheme, useBoard } from './store'
 import './styles.css'
 import './extra.css'
@@ -21,6 +22,7 @@ if (import.meta.env.PROD && location.hostname === 'localhost') {
 document.addEventListener('gesturestart', (e) => e.preventDefault())
 
 applyTheme(useBoard.getState().theme)
+initPwa()
 
 async function start() {
   // Compte connecté ? (sinon tout reste sur cet appareil)
@@ -32,6 +34,7 @@ async function start() {
     </StrictMode>,
   )
   startSync()
+  refreshStorageSoon(800)
 }
 
 start()

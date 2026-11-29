@@ -2986,3 +2986,181 @@
     display: none;
   }
 }
+
+/* ---------- Jauge de stockage ---------- */
+
+.gauge {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--hover);
+}
+
+.gauge-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--flow-a), var(--flow-b));
+  transition: width 0.4s ease;
+}
+
+.gauge-fill.warn {
+  background: linear-gradient(90deg, #f5a524, #f76808);
+}
+
+.gauge-fill.full {
+  background: linear-gradient(90deg, #f76808, var(--danger));
+}
+
+.storage-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 12px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-solid);
+  text-align: left;
+  cursor: pointer;
+}
+
+.storage-mini:hover {
+  border-color: var(--accent);
+}
+
+.storage-mini-text {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.storage-mini-text b {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.storage-details {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.storage-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.storage-item small,
+.storage-tip {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.storage-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.storage-line b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Application installable ---------- */
+
+.install-banner {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + 62px);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-lg);
+  animation: rise-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.install-banner img {
+  flex: none;
+  border-radius: 9px;
+}
+
+.install-banner span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.install-banner small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.install-steps {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.install-steps svg {
+  vertical-align: -2px;
+  color: var(--accent);
+}
+
+.set-app .dialog-msg {
+  margin-bottom: 10px;
+}
+
+/* App installée : pas de rebond de page, et rien sous l'encoche ou la barre d'état */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+.titlebar,
+.topright {
+  top: max(14px, env(safe-area-inset-top));
+}
+
+.sidebar {
+  top: max(10px, env(safe-area-inset-top));
+}
+
+@media (display-mode: standalone) {
+  .toolbar,
+  .zoom {
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px));
+  }
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    top: 0;
+  }
+}

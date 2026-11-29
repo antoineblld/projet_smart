@@ -410,6 +410,7 @@ async function ensureUploaded(boardId: string, blobId: string) {
   }
   done.add(key)
   kvSet('cloud-uploaded', [...done]).catch(() => {})
+  refreshStorageSoon()
 }
 
 async function downloadBlob(blobId: string): Promise<Blob | null> {
@@ -807,7 +808,7 @@ export async function startSync() {
     await refreshBoards()
     const joined = await handleJoin()
     if (!joined) await openBoard(get().boardId)
-    refreshOtherBoards()
+    refreshOtherBoards().then(() => refreshStorage())
     set({ sync: pendingDb.size ? 'syncing' : 'ok' })
   } catch (e) {
     console.error(e)
@@ -826,4 +827,46 @@ export async function updateName(name: string): Promise<string | null> {
   set({ account: { ...acc, name: clean } })
   channel?.track({ id: acc.id, name: clean, color: acc.color }).catch(() => {})
   return null
+}
+
+// ---------- Jauge de stockage ----------
+
+let storageTimer: number | undefined
+
+/** Espace utilisé : fichiers en ligne (projet et mes tableaux) et stockage de l'app sur l'appareil. */
+export async function refreshStorage() {
+  const device = navigator.storage?.estimate
+    ? await navigator.storage
+        .estimate()
+        .then((e) => ({ usage: e.usage ?? 0, quota: e.quota ?? 0 }))
+        .catch(() => undefined)
+    : undefined
+  const c = client()
+  const acc = get().account
+  if (!c || !acc) return set({ storage: { device } })
+  const { data, error } = await c.rpc('storage_usage')
+  if (!error && data) {
+    const u = data as { total: number; mine: number }
+    return set({ storage: { total: Number(u.total), mine: Number(u.mine), device } })
+  }
+  // Fonction pas encore installée dans la base : estimation à partir des fichiers de mes tableaux
+  const st = get()
+  const owned = new Set(st.boards.filter((b) => !b.owner || b.owner === acc.id).map((b) => b.id))
+  const seen = new Set<string>()
+  let mine = 0
+  const scan = (d: BoardData) => {
+    for (const n of Object.values(d.nodes))
+      if (n.kind === 'file' && !seen.has(n.blobId)) {
+        seen.add(n.blobId)
+        mine += n.size
+      }
+  }
+  if (owned.has(st.boardId)) scan(st.data)
+  for (const [id, b] of Object.entries(st.otherBoards)) if (id !== st.boardId && owned.has(id)) scan(b.data)
+  set({ storage: { mine, estimated: true, device } })
+}
+
+export function refreshStorageSoon(delay = 1500) {
+  window.clearTimeout(storageTimer)
+  storageTimer = window.setTimeout(() => refreshStorage().catch(() => {}), delay)
 }

@@ -7,6 +7,7 @@ import { SvgDefs } from './components/Icons'
 import { PreviewModal } from './components/PreviewModal'
 import { SearchPalette } from './components/SearchPalette'
 import { SettingsDialog } from './components/Settings'
+import { InstallBanner, InstallHelp } from './components/Install'
 import { Sidebar } from './components/Sidebar'
 import { filesToItems, importItems } from './importer'
 import { openItem, startEditing } from './interactions'
@@ -146,6 +147,8 @@ export default function App() {
       <EventEditor />
       <CommentsDialog />
       <SettingsDialog />
+      <InstallBanner />
+      <InstallHelp />
       <ShareDialog />
       <AuthDialog />
       <TagPicker />

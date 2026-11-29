@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { cloudEnabled, signOut, updateName } from '../cloud'
+import { cloudEnabled, refreshStorage, signOut, updateName } from '../cloud'
+import { installApp } from '../pwa'
+import { StorageDetails } from './Storage'
 import { setHoverPreview, setTheme, showToast, useBoard, type Theme } from '../store'
 import { IconClose } from './Icons'
 import { cls } from './common'
@@ -15,6 +17,11 @@ export function SettingsDialog() {
   const theme = useBoard((s) => s.theme)
   const hoverPreview = useBoard((s) => s.hoverPreview)
   const account = useBoard((s) => s.account)
+  const install = useBoard((s) => s.install)
+
+  useEffect(() => {
+    if (open) refreshStorage().catch(() => {})
+  }, [open])
   const [name, setName] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -49,6 +56,25 @@ export function SettingsDialog() {
               </button>
             ))}
           </div>
+        </section>
+
+        <section className="set-section">
+          <h3>Stockage</h3>
+          <StorageDetails />
+        </section>
+
+        <section className="set-section">
+          <h3>Application</h3>
+          {install.standalone ? (
+            <p className="dialog-msg">Tableau est installé sur cet appareil ✓</p>
+          ) : (
+            <div className="set-app">
+              <p className="dialog-msg">Installez Tableau comme une vraie application : une icône sur l’écran d’accueil ou dans le Dock, en plein écran, même sans connexion.</p>
+              <button className="btn primary" onClick={() => installApp()}>
+                Installer sur cet appareil
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="set-section">

@@ -184,3 +184,25 @@ create policy realtime_board_read on realtime.messages for select to authenticat
   using (public.is_board_member(split_part((select realtime.topic()), ':', 2)));
 create policy realtime_board_write on realtime.messages for insert to authenticated
   with check (public.is_board_member(split_part((select realtime.topic()), ':', 2)));
+
+-- ============ Jauge de stockage ============
+
+create or replace function public.storage_usage()
+returns json
+language sql stable security definer set search_path = ''
+as $$
+  select json_build_object(
+    'total', coalesce(sum((o.metadata ->> 'size')::bigint), 0),
+    'mine', coalesce(sum((o.metadata ->> 'size')::bigint) filter (
+      where exists (
+        select 1 from public.boards b
+        where b.id = (storage.foldername(o.name))[1] and b.owner = (select auth.uid())
+      )
+    ), 0)
+  )
+  from storage.objects o
+  where o.bucket_id = 'files';
+$$;
+
+revoke execute on function public.storage_usage() from anon;
+grant execute on function public.storage_usage() to authenticated;
