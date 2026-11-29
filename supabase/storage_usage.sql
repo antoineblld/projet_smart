@@ -17,5 +17,5 @@ as $$
   where o.bucket_id = 'files';
 $$;
 
-revoke execute on function public.storage_usage() from anon;
+revoke execute on function public.storage_usage() from public, anon;
 grant execute on function public.storage_usage() to authenticated;

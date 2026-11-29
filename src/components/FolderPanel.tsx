@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { onRowPointerDown, openItem, showNodeMenu } from '../interactions'
 import { toggleExpanded, useBoard } from '../store'
@@ -59,9 +59,14 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
   const selected = useBoard((s) => s.selection.includes(id))
   const editing = useBoard((s) => s.editingId === id)
   const expanded = useBoard((s) => isFolder && !!s.expanded[id])
+  // Aperçu au survol (option des réglages) : un sous-dossier se déroule aussi
+  const hoverPreview = useBoard((s) => s.hoverPreview)
+  const [peek, setPeek] = useState(false)
+  const peekTimer = useRef<number | undefined>(undefined)
   const isDrop = useBoard((s) => s.dropTarget === id)
   const count = useBoard((s) => (isFolder ? countChildren(s.data.nodes, id) : 0))
   const dragged = useBoard((s) => !!s.rowDrag?.ids.includes(id))
+  const showChildren = expanded || (isFolder && hoverPreview && peek && !dragged)
   const flash = useBoard((s) => s.flashId === id)
   const dimmed = useDimmed(id)
 
@@ -77,7 +82,18 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
           : ''
 
   return (
-    <>
+    <div
+      className="row-group"
+      onMouseEnter={() => {
+        if (!isFolder || !hoverPreview || expanded) return
+        window.clearTimeout(peekTimer.current)
+        peekTimer.current = window.setTimeout(() => setPeek(true), 280)
+      }}
+      onMouseLeave={() => {
+        window.clearTimeout(peekTimer.current)
+        if (peek) peekTimer.current = window.setTimeout(() => setPeek(false), 140)
+      }}
+    >
       <div
         className={cls('row', { selected, 'drop-target': isDrop, dimmed: dragged || dimmed, flash })}
         style={{ paddingLeft: 6 + depth * 16 }}
@@ -92,7 +108,7 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
       >
         {isFolder ? (
           <button
-            className={cls('row-chevron', { open: expanded })}
+            className={cls('row-chevron', { open: showChildren })}
             onPointerDown={stop}
             onDoubleClick={stop}
             onClick={() => toggleExpanded(id)}
@@ -114,7 +130,14 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
         <TagDots tags={node.tags} />
         {meta && <span className="row-meta">{meta}</span>}
       </div>
-      {expanded && <SubRows folderId={id} depth={depth + 1} />}
-    </>
+      {showChildren &&
+        (expanded ? (
+          <SubRows folderId={id} depth={depth + 1} />
+        ) : (
+          <div className="row-peek">
+            <SubRows folderId={id} depth={depth + 1} />
+          </div>
+        ))}
+    </div>
   )
 })
