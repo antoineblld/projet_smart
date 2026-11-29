@@ -64,7 +64,7 @@ export function LinksLayer() {
       const rb = linkRect(b, sizes)
       const obstacles = [...rects].filter(([id]) => id !== a.id && id !== b.id).map(([, r]) => r)
       const route = routeLink(ra, rb, obstacles)
-      return [{ l, d: route.d, mid: route.mid }]
+      return [{ l, d: route.d, mid: route.mid, start: route.start, end: route.end, length: route.length }]
     })
   }, [links, nodes, sizes])
 
@@ -89,13 +89,16 @@ export function LinksLayer() {
       <svg className="links" width="1" height="1">
         <defs>
           <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="8" markerHeight="8" orient="auto">
-            <path d="M1.5 1.5 7.5 5 1.5 8.5" fill="none" style={{ stroke: 'var(--link)' }} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M1.5 1.5 7.5 5 1.5 8.5" fill="none" style={{ stroke: 'var(--flow-b)' }} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
           <marker id="arrow-sel" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="8" markerHeight="8" orient="auto">
             <path d="M1.5 1.5 7.5 5 1.5 8.5" fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
         </defs>
-        {shapes.map(({ l, d }) => {
+        {shapes.map(({ l, d, start, end, length }) => {
+          const gid = `lg-${l.id}`
+          // vitesse constante, quelle que soit la longueur du lien
+          const dur = Math.min(4, Math.max(0.9, length / 240))
           const sel = selectedLink === l.id
           return (
             <g key={l.id} className={cls('link', { selected: sel })}>
@@ -114,8 +117,20 @@ export function LinksLayer() {
                 }}
                 onContextMenu={(e) => showLinkMenu(e, l.id)}
               />
-              <path className="link-line" d={d} markerEnd={`url(#${sel ? 'arrow-sel' : 'arrow'})`} />
-              <path className="link-flow" d={d} />
+              <defs>
+                <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={start.x} y1={start.y} x2={end.x} y2={end.y}>
+                  <stop offset="0" style={{ stopColor: 'var(--flow-a)' }} />
+                  <stop offset="1" style={{ stopColor: 'var(--flow-b)' }} />
+                </linearGradient>
+              </defs>
+              <path className="link-glow" d={d} style={{ stroke: `url(#${gid})` }} />
+              <path className="link-line" d={d} style={{ stroke: `url(#${gid})` }} markerEnd={`url(#${sel ? 'arrow-sel' : 'arrow'})`} />
+              <g className="link-comet" style={{ ['--dur' as string]: `${dur}s` }}>
+                <path className="comet-trail" d={d} pathLength={100} />
+                <path className="comet-halo" d={d} pathLength={100} />
+                <path className="comet-core" d={d} pathLength={100} />
+              </g>
+              <circle className="link-port" cx={start.x} cy={start.y} r={3.2} />
             </g>
           )
         })}

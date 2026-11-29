@@ -2854,3 +2854,135 @@
 .pop-head {
   white-space: nowrap;
 }
+
+/* ---------- Liens : flux lumineux ---------- */
+
+:root {
+  --flow-a: #2f6bff;
+  --flow-b: #00a6d6;
+  --flow-core: #1f5bff;
+  --flow-glow: #33c3ff;
+}
+
+:root[data-theme='dark'] {
+  --flow-a: #4d7cff;
+  --flow-b: #4fe3ff;
+  --flow-core: #eafdff;
+  --flow-glow: #4fe3ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    --flow-a: #4d7cff;
+    --flow-b: #4fe3ff;
+    --flow-core: #eafdff;
+    --flow-glow: #4fe3ff;
+  }
+}
+
+.link-flow {
+  display: none;
+}
+
+.link-line {
+  stroke-width: 1.8;
+  opacity: 0.9;
+}
+
+/* Lueur douce autour du lien */
+.link-glow {
+  fill: none;
+  stroke-width: 8;
+  stroke-linecap: round;
+  opacity: 0.1;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.link:hover .link-glow {
+  opacity: 0.2;
+}
+
+.link.selected .link-glow {
+  opacity: 0.32;
+}
+
+.link.selected .link-line {
+  stroke-width: 2.6;
+}
+
+/* Comète : tête brillante, halo et traînée qui filent du départ vers l'arrivée */
+.link-comet path {
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation-duration: var(--dur, 1.6s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.comet-core {
+  stroke: var(--flow-core);
+  stroke-width: 2.6;
+  stroke-dasharray: 6 94;
+  animation-name: comet-core;
+  filter: drop-shadow(0 0 3px var(--flow-glow));
+}
+
+.comet-halo {
+  stroke: var(--flow-glow);
+  stroke-width: 9;
+  stroke-dasharray: 14 86;
+  opacity: 0.3;
+  animation-name: comet-halo;
+}
+
+.comet-trail {
+  stroke: var(--flow-glow);
+  stroke-width: 2;
+  stroke-dasharray: 28 72;
+  opacity: 0.55;
+  animation-name: comet-trail;
+}
+
+@keyframes comet-core {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes comet-halo {
+  from {
+    stroke-dashoffset: 108;
+  }
+  to {
+    stroke-dashoffset: 8;
+  }
+}
+
+@keyframes comet-trail {
+  from {
+    stroke-dashoffset: 122;
+  }
+  to {
+    stroke-dashoffset: 22;
+  }
+}
+
+/* Point de départ du lien */
+.link-port {
+  fill: var(--flow-a);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px var(--flow-glow));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-comet {
+    display: none;
+  }
+}

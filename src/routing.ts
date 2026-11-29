@@ -8,6 +8,10 @@ type Pt = { x: number; y: number }
 export interface Route {
   d: string
   mid: Pt
+  start: Pt
+  end: Pt
+  /** longueur approximative de la courbe */
+  length: number
 }
 
 function cubic(p0: Pt, c1: Pt, c2: Pt, p3: Pt, t: number): Pt {
@@ -31,10 +35,8 @@ const SHAPES: [number, number][] = [
   [-140, -140],
   [210, 210],
   [-210, -210],
-  [300, 300],
-  [-300, -300],
-  [400, 400],
-  [-400, -400],
+  [290, 290],
+  [-290, -290],
 ]
 const SAMPLES = 24
 
@@ -65,10 +67,11 @@ export function curveBetween(p1: Pt, p2: Pt, obstacles: Rect[] = []): Route {
     const c2 = { x: p2.x - t.x + nx * o2 * s, y: p2.y - t.y + ny * o2 * s }
     let hits = 0
     if (obstacles.length)
-      for (let i = 1; i < SAMPLES; i++) {
+      // on ignore le tout début et la toute fin : près des extrémités, frôler un voisin est inévitable
+      for (let i = 3; i < SAMPLES - 2; i++) {
         const p = cubic(p1, c1, c2, p2, i / SAMPLES)
         for (const r of obstacles)
-          if (inside(r, p, 10)) {
+          if (inside(r, p, 8)) {
             hits++
             break
           }
@@ -82,5 +85,8 @@ export function curveBetween(p1: Pt, p2: Pt, obstacles: Rect[] = []): Route {
   return {
     d: `M${r(p1.x)} ${r(p1.y)}C${r(c1.x)} ${r(c1.y)} ${r(c2.x)} ${r(c2.y)} ${r(p2.x)} ${r(p2.y)}`,
     mid: cubic(p1, c1, c2, p2, 0.5),
+    start: p1,
+    end: p2,
+    length: (Math.hypot(c1.x - p1.x, c1.y - p1.y) + Math.hypot(c2.x - c1.x, c2.y - c1.y) + Math.hypot(p2.x - c2.x, p2.y - c2.y) + len) / 2,
   }
 }
