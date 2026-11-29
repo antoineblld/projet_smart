@@ -183,3 +183,33 @@ export function Thumb({ blobId, w, h, className }: { blobId: string; w: number; 
     </div>
   )
 }
+
+/**
+ * Déroule / replie son contenu en douceur (hauteur + fondu), à l'ouverture comme à la fermeture.
+ * Le contenu reste affiché pendant l'animation de fermeture, puis est retiré.
+ */
+export function Collapse({ open, children, className }: { open: boolean; children: React.ReactNode; className?: string }) {
+  const [mounted, setMounted] = useState(open)
+  const [shown, setShown] = useState(open)
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      // deux images plus tard : l'état replié a eu le temps d'être affiché, la transition peut jouer
+      let r2 = 0
+      const r1 = requestAnimationFrame(() => (r2 = requestAnimationFrame(() => setShown(true))))
+      return () => {
+        cancelAnimationFrame(r1)
+        cancelAnimationFrame(r2)
+      }
+    }
+    setShown(false)
+    const t = window.setTimeout(() => setMounted(false), 380)
+    return () => window.clearTimeout(t)
+  }, [open])
+  if (!mounted) return null
+  return (
+    <div className={cls('collapse', { open: shown }, className)}>
+      <div className="collapse-inner">{children}</div>
+    </div>
+  )
+}

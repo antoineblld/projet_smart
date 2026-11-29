@@ -4,7 +4,7 @@ import { onRowPointerDown, openItem, showNodeMenu } from '../interactions'
 import { toggleExpanded, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { childrenOf, countChildren, displayName, formatSize, isImageNode, prettyUrl } from '../utils'
-import { RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
+import { Collapse, RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
 import { IconChevron, IconGlobe, MiniDoc, MiniFolder, MiniNote } from './Icons'
 
 /** Contenu déroulé d'un dossier posé sur le tableau. */
@@ -91,7 +91,7 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
       }}
       onMouseLeave={() => {
         window.clearTimeout(peekTimer.current)
-        if (peek) peekTimer.current = window.setTimeout(() => setPeek(false), 140)
+        if (peek) peekTimer.current = window.setTimeout(() => setPeek(false), 220)
       }}
     >
       <div
@@ -130,14 +130,17 @@ const Row = memo(function Row({ node, depth }: { node: BoardNode; depth: number 
         <TagDots tags={node.tags} />
         {meta && <span className="row-meta">{meta}</span>}
       </div>
-      {showChildren &&
-        (expanded ? (
-          <SubRows folderId={id} depth={depth + 1} />
-        ) : (
-          <div className="row-peek">
+      {isFolder && (
+        <Collapse open={showChildren}>
+          {expanded ? (
             <SubRows folderId={id} depth={depth + 1} />
-          </div>
-        ))}
+          ) : (
+            <div className="row-peek">
+              <SubRows folderId={id} depth={depth + 1} />
+            </div>
+          )}
+        </Collapse>
+      )}
     </div>
   )
 })

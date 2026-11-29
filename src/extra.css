@@ -3184,3 +3184,116 @@ body {
   border-radius: 1px;
   background: var(--accent-soft);
 }
+
+/* ---------- Animations plus douces ---------- */
+
+/* Déroulé / repli : la hauteur glisse, le contenu apparaît en fondu */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.34s cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 0.26s ease;
+}
+
+.collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.collapse.open > .collapse-inner {
+  animation: collapse-slide 0.34s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@keyframes collapse-slide {
+  from {
+    transform: translateY(-6px);
+  }
+}
+
+/* Laisse la place à l'ombre du panneau sous un dossier */
+.panel-collapse > .collapse-inner {
+  padding: 0 14px 18px;
+  margin: 0 -14px -18px;
+}
+
+/* Les anciennes apparitions sèches sont remplacées par le déroulé */
+.panel,
+.panel.peek,
+.row-peek {
+  animation: none;
+}
+
+.chevron svg,
+.row-chevron svg {
+  transition: transform 0.3s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+/* Comète : sans filtre coûteux (la lueur vient du halo), donc fluide même avec beaucoup de liens */
+.comet-core {
+  filter: none;
+}
+
+.link-comet path {
+  will-change: stroke-dashoffset;
+}
+
+/* Apparitions des fenêtres, menus et éléments : un peu plus posées */
+.node.node-new > .body,
+.node.node-new > .label {
+  animation-duration: 0.42s;
+  animation-timing-function: cubic-bezier(0.22, 0.9, 0.3, 1.15);
+}
+
+.dialog,
+.preview,
+.palette {
+  animation: pop-in 0.26s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.menu,
+.popover {
+  animation: pop-in 0.2s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.modal-backdrop,
+.pv-backdrop {
+  animation: fade 0.24s ease-out;
+}
+
+.toast {
+  animation-duration: 0.28s;
+}
+
+.comment-hint {
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse {
+    transition: none;
+  }
+  .collapse.open > .collapse-inner,
+  .dialog,
+  .preview,
+  .palette,
+  .menu,
+  .popover {
+    animation: none;
+  }
+}

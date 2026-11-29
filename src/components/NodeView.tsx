@@ -8,7 +8,7 @@ import { FileDoc, IconChevron, IconComment, MacFolder } from './Icons'
 import { CalendarBody } from './Calendar'
 import { KanbanBody } from './Kanban'
 import { BookmarkBody, ChecklistBody, FrameBody, NoteBody, TextBody } from './Widgets'
-import { RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
+import { Collapse, RenameInput, TagDots, Thumb, cls, stop, useDimmed } from './common'
 
 function NameLabel({ node, editing, sub, width }: { node: BoardNode; editing: boolean; sub?: string; width: number }) {
   return (
@@ -85,7 +85,9 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
             <IconChevron width={12} height={12} strokeWidth={2} />
           </button>
           <NameLabel node={node} editing={editing} sub={formatCount(count)} width={ICON_W} />
-          {showPanel && <FolderPanel folderId={id} peek={!expanded} />}
+          <Collapse open={showPanel} className="panel-collapse">
+            <FolderPanel folderId={id} peek={!expanded} />
+          </Collapse>
         </>
       )
       break
@@ -155,7 +157,7 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
       }}
       onMouseLeave={() => {
         window.clearTimeout(peekTimer.current)
-        if (peek) peekTimer.current = window.setTimeout(() => setPeek(false), 120)
+        if (peek) peekTimer.current = window.setTimeout(() => setPeek(false), 220)
       }}
     >
       {content}

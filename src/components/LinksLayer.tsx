@@ -98,7 +98,7 @@ export function LinksLayer() {
         {shapes.map(({ l, d, start, end, length }) => {
           const gid = `lg-${l.id}`
           // vitesse constante, quelle que soit la longueur du lien
-          const dur = Math.min(4, Math.max(0.9, length / 240))
+          const dur = Math.min(7, Math.max(1.8, length / 140))
           const sel = selectedLink === l.id
           return (
             <g key={l.id} className={cls('link', { selected: sel })}>
