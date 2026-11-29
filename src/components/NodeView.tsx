@@ -171,6 +171,19 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
           {unread > 0 ? unread : <IconComment width={11} height={11} />}
         </button>
       )}
+      {!(node.comments?.length ?? 0) && !isFrame && node.kind !== 'text' && (
+        <button
+          className="comment-hint"
+          style={{ left: size.w - 18, top: -14 }}
+          onPointerDown={stop}
+          onDoubleClick={stop}
+          onClick={() => useBoard.setState({ commentsFor: id })}
+          title="Ajouter un commentaire"
+        >
+          <IconComment width={12} height={12} />
+          <span>Commenter</span>
+        </button>
+      )}
       {!isFrame && (
         <div
           className="link-handle"

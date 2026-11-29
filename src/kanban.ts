@@ -152,3 +152,29 @@ export function moveEvent(fromId: string, eventId: string, toId: string, date: s
     return editCalendar(removed, toId, (list) => [...list, { ...ev, date }])
   })
 }
+
+// ---------- Éléments joints aux tâches (cartes Kanban et lignes de liste) ----------
+
+export function attachToTask(widgetId: string, taskId: string, ids: string[]) {
+  const add = (refs: string[] = []) => [...refs, ...ids.filter((id) => !refs.includes(id))]
+  commit((d) =>
+    updateNodes(d, [widgetId], (n) => {
+      if (n.kind === 'kanban')
+        return { ...n, columns: n.columns.map((c) => ({ ...c, cards: c.cards.map((k) => (k.id === taskId ? { ...k, refs: add(k.refs) } : k)) })) }
+      if (n.kind === 'checklist') return { ...n, items: n.items.map((it) => (it.id === taskId ? { ...it, refs: add(it.refs) } : it)) }
+      return n
+    }),
+  )
+}
+
+export function detachFromTask(widgetId: string, taskId: string, refId: string) {
+  const remove = (refs: string[] = []) => refs.filter((r) => r !== refId)
+  commit((d) =>
+    updateNodes(d, [widgetId], (n) => {
+      if (n.kind === 'kanban')
+        return { ...n, columns: n.columns.map((c) => ({ ...c, cards: c.cards.map((k) => (k.id === taskId ? { ...k, refs: remove(k.refs) } : k)) })) }
+      if (n.kind === 'checklist') return { ...n, items: n.items.map((it) => (it.id === taskId ? { ...it, refs: remove(it.refs) } : it)) }
+      return n
+    }),
+  )
+}

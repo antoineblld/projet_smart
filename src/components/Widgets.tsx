@@ -5,6 +5,7 @@ import { setNoteText, useBoard } from '../store'
 import type { BookmarkNode, ChecklistNode, FrameNode, NoteNode, TextNode } from '../types'
 import { BOOKMARK_W, CHECKLIST_W, NOTE_W, prettyUrl } from '../utils'
 import { IconCheck, IconChecklist, IconClose, IconPlus } from './Icons'
+import { TaskRefs } from './TaskRefs'
 import { InlineInput, RenameInput, TagDots, cls, stop, useMeasure } from './common'
 
 /** Zone de texte qui s'agrandit avec son contenu. */
@@ -140,6 +141,8 @@ export function ChecklistBody({ node, editing }: { node: ChecklistNode; editing:
   const ref = useRef<HTMLDivElement>(null)
   useMeasure(node.id, ref)
   const [editingItem, setEditingItem] = useState<string | null>(null)
+  const taskDrop = useBoard((s) => (s.taskDrop?.widgetId === node.id ? s.taskDrop.taskId : null))
+  const flashId = useBoard((s) => s.flashId)
   const done = node.items.filter((i) => i.done).length
   const total = node.items.length
   return (
@@ -172,7 +175,11 @@ export function ChecklistBody({ node, editing }: { node: ChecklistNode; editing:
       {total > 0 && (
         <ul className="check-items">
           {node.items.map((it) => (
-            <li key={it.id} className={cls('check-item', { done: it.done })}>
+            <li
+              key={it.id}
+              className={cls('check-item', { done: it.done, 'task-drop': taskDrop === it.id, flash: flashId === it.id })}
+              data-task={`${node.id}:${it.id}`}
+            >
               <button
                 className="check-box"
                 onPointerDown={stop}
@@ -192,14 +199,17 @@ export function ChecklistBody({ node, editing }: { node: ChecklistNode; editing:
                   }}
                 />
               ) : (
-                <span
-                  className="check-text"
-                  onDoubleClick={(e) => {
-                    e.stopPropagation()
-                    setEditingItem(it.id)
-                  }}
-                >
-                  {it.text}
+                <span className="check-main">
+                  <span
+                    className="check-text"
+                    onDoubleClick={(e) => {
+                      e.stopPropagation()
+                      setEditingItem(it.id)
+                    }}
+                  >
+                    {it.text}
+                  </span>
+                  <TaskRefs widgetId={node.id} taskId={it.id} refs={it.refs} />
                 </span>
               )}
               <button className="check-del" onPointerDown={stop} onClick={() => deleteItem(node.id, it.id)} aria-label="Supprimer">

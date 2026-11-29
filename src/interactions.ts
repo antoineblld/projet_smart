@@ -1,7 +1,7 @@
 import type React from 'react'
 import { getBlobUrl } from './blobs'
 import { filesToItems, importItems } from './importer'
-import { addColumn, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
+import { addColumn, attachToTask, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
 import {
   askText,
   begin,
@@ -19,6 +19,7 @@ import {
   deleteLink,
   deleteNodes,
   end,
+  flash,
   frameAround,
   freeSpot,
   moveIntoFolder,
@@ -114,6 +115,25 @@ export function hitTest(x: number, y: number, moving: string[], excludeRoots: st
   return null
 }
 
+/** Tâche (carte Kanban ou ligne de liste) sous le pointeur, pour y joindre des éléments. */
+function taskAt(x: number, y: number, excludeRoots: string[]) {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest('.ui-layer')) return null
+    const rootEl = el.closest<HTMLElement>('[data-root-id]')
+    if (rootEl && excludeRoots.includes(rootEl.dataset.rootId!)) continue
+    const t = el.closest<HTMLElement>('[data-task]')
+    if (t) {
+      const [widgetId, taskId] = t.dataset.task!.split(':')
+      return { widgetId, taskId }
+    }
+    if (rootEl) return null
+  }
+  return null
+}
+
+const sameTask = (a: { widgetId: string; taskId: string } | null, b: { widgetId: string; taskId: string } | null) =>
+  a?.widgetId === b?.widgetId && a?.taskId === b?.taskId
+
 function nodeUnder(x: number, y: number, exclude: string): string | null {
   for (const el of document.elementsFromPoint(x, y)) {
     if (el.closest('.ui-layer')) return null
@@ -183,6 +203,7 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
   const frames = selected.filter((x) => nodes[x].kind === 'frame')
   const moving = Array.from(new Set([...selected, ...insideFrames(frames, new Set(selected))]))
   const droppable = selected.filter((x) => nodes[x].kind !== 'frame')
+  const attachable = selected.filter((x) => BOXABLE.has(nodes[x].kind))
   const origins = new Map(moving.map((x) => [x, { x: nodes[x].x, y: nodes[x].y }]))
 
   trackPointer(e, {
@@ -205,7 +226,9 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
           return { ...n, x: Math.round(o.x + dx / zoom), y: Math.round(o.y + dy / zoom) }
         }),
       )
-      const hit = frames.length ? null : hitTest(ev.clientX, ev.clientY, droppable, moving)
+      const task = frames.length || !attachable.length ? null : taskAt(ev.clientX, ev.clientY, moving)
+      if (!sameTask(task, get().taskDrop)) set({ taskDrop: task })
+      const hit = frames.length || task ? null : hitTest(ev.clientX, ev.clientY, droppable, moving)
       const dropTarget = hit && hit !== 'canvas' ? hit.folder : null
       if (get().dropTarget !== dropTarget) set({ dropTarget })
     },
@@ -216,10 +239,17 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
         if (!additive && wasSelected && next.length > 1) select([id])
         return
       }
+      const task = get().taskDrop
+      if (task) {
+        // l'élément est joint à la tâche et reprend sa place sur le tableau
+        patch((d) => updateNodes(d, moving, (n) => ({ ...n, ...origins.get(n.id)! })))
+        attachToTask(task.widgetId, task.taskId, attachable)
+        flash(task.taskId)
+      }
       const target = get().dropTarget
       if (target) patch((d) => moveIntoFolder(d, droppable, target))
       end()
-      set({ draggingIds: [], dropTarget: null })
+      set({ draggingIds: [], dropTarget: null, taskDrop: null })
       if (target) set({ selection: [] })
     },
   })
@@ -273,16 +303,23 @@ export function onRowPointerDown(e: React.PointerEvent, id: string) {
       set({ rowDrag: { ids: moving, x: ev.clientX, y: ev.clientY } })
     },
     onMove(ev) {
-      const hit = hitTest(ev.clientX, ev.clientY, moving, rootsMoving)
+      const task = taskAt(ev.clientX, ev.clientY, rootsMoving)
+      const hit = task ? null : hitTest(ev.clientX, ev.clientY, moving, rootsMoving)
       const dropTarget = hit && hit !== 'canvas' ? hit.folder : null
-      set({ rowDrag: { ids: moving, x: ev.clientX, y: ev.clientY }, dropTarget })
+      set({ rowDrag: { ids: moving, x: ev.clientX, y: ev.clientY }, dropTarget, taskDrop: sameTask(task, get().taskDrop) ? get().taskDrop : task })
     },
     onEnd(ev, started) {
       if (!started) {
         if (!additive && wasSelected && next.length > 1) select([id])
         return
       }
-      set({ rowDrag: null, dropTarget: null })
+      const task = get().taskDrop
+      set({ rowDrag: null, dropTarget: null, taskDrop: null })
+      if (task) {
+        attachToTask(task.widgetId, task.taskId, moving)
+        flash(task.taskId)
+        return
+      }
       const hit = hitTest(ev.clientX, ev.clientY, moving, rootsMoving)
       if (hit === 'canvas') {
         const w = screenToWorld(get().viewport, ev.clientX, ev.clientY)

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { showLinkMenu } from '../interactions'
 import { closeMenu, setLinkLabel, useBoard } from '../store'
 import type { Link } from '../types'
+import { curveBetween, routeLink } from '../routing'
+import type { Rect } from '../types'
 import { linkRect, rectExitPoint, rootAncestor } from '../utils'
 import { cls, stop } from './common'
 
@@ -46,19 +48,25 @@ export function LinksLayer() {
   const editingLinkId = useBoard((s) => s.editingLinkId)
   const draft = useBoard((s) => s.linkDraft)
 
-  const shapes = Object.values(links).flatMap((l) => {
-    // Si un élément est rangé dans un dossier, le lien s'accroche au dossier visible
-    const a = rootAncestor(nodes, l.from)
-    const b = rootAncestor(nodes, l.to)
-    if (!a || !b || a.id === b.id) return []
-    const ra = linkRect(a, sizes)
-    const rb = linkRect(b, sizes)
-    const ca = { x: ra.x + ra.w / 2, y: ra.y + ra.h / 2 }
-    const cb = { x: rb.x + rb.w / 2, y: rb.y + rb.h / 2 }
-    const p1 = rectExitPoint(ra, cb.x, cb.y, 8)
-    const p2 = rectExitPoint(rb, ca.x, ca.y, 12)
-    return [{ l, p1, p2, mid: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 } }]
-  })
+  const shapes = useMemo(() => {
+    // Obstacles à contourner : tout ce qui est posé sur le tableau, sauf les zones
+    const rects = new Map<string, Rect>()
+    for (const id in nodes) {
+      const n = nodes[id]
+      if (n.parentId === null && n.kind !== 'frame') rects.set(id, linkRect(n, sizes))
+    }
+    return Object.values(links).flatMap((l) => {
+      // Si un élément est rangé dans un dossier, le lien s'accroche au dossier visible
+      const a = rootAncestor(nodes, l.from)
+      const b = rootAncestor(nodes, l.to)
+      if (!a || !b || a.id === b.id) return []
+      const ra = linkRect(a, sizes)
+      const rb = linkRect(b, sizes)
+      const obstacles = [...rects].filter(([id]) => id !== a.id && id !== b.id).map(([, r]) => r)
+      const route = routeLink(ra, rb, obstacles)
+      return [{ l, d: route.d, mid: route.mid }]
+    })
+  }, [links, nodes, sizes])
 
   let draftPath: string | null = null
   if (draft) {
@@ -72,7 +80,7 @@ export function LinksLayer() {
         end = rectExitPoint(rt, r.x + r.w / 2, r.y + r.h / 2, 12)
       }
       const start = rectExitPoint(r, end.x, end.y, 8)
-      draftPath = `M${start.x} ${start.y}L${end.x} ${end.y}`
+      draftPath = curveBetween(start, end).d
     }
   }
 
@@ -87,8 +95,7 @@ export function LinksLayer() {
             <path d="M1.5 1.5 7.5 5 1.5 8.5" fill="none" style={{ stroke: 'var(--accent)' }} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
           </marker>
         </defs>
-        {shapes.map(({ l, p1, p2 }) => {
-          const d = `M${p1.x} ${p1.y}L${p2.x} ${p2.y}`
+        {shapes.map(({ l, d }) => {
           const sel = selectedLink === l.id
           return (
             <g key={l.id} className={cls('link', { selected: sel })}>

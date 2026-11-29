@@ -130,7 +130,12 @@ interface State {
   hoverPreview: boolean
   commentsFor: string | null
   readAt: Record<string, number>
+  theme: Theme
+  settingsOpen: boolean
+  taskDrop: { widgetId: string; taskId: string } | null
 }
+
+export type Theme = 'dark' | 'light' | 'auto'
 
 function readPref<T>(key: string, fallback: T): T {
   try {
@@ -209,6 +214,9 @@ export const useBoard = create<State>(() => ({
   hoverPreview: readPref('tableau:hover-preview', false),
   commentsFor: null,
   readAt: readPref('tableau:read', {}),
+  theme: readPref<Theme>('tableau:theme', 'dark'),
+  settingsOpen: false,
+  taskDrop: null,
 }))
 
 const get = useBoard.getState
@@ -612,4 +620,18 @@ export function markRead(nodeId: string) {
 export function setHoverPreview(on: boolean) {
   set({ hoverPreview: on })
   writePref('tableau:hover-preview', on)
+}
+
+// ---------- Thème ----------
+
+export function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme
+  const dark = theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1b1b1d' : '#f7f7f5')
+}
+
+export function setTheme(theme: Theme) {
+  set({ theme })
+  writePref('tableau:theme', theme)
+  applyTheme(theme)
 }

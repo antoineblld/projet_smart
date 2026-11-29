@@ -2,10 +2,10 @@ import { useRef, useState } from 'react'
 import { exportBoards, importBackup } from '../backup'
 import { BOARD_ICONS, createBoard, deleteBoards, duplicateBoards, renameBoard, setBoardIcon, switchBoard } from '../boards'
 import { pickFiles } from '../interactions'
-import { askText, confirmDialog, openMenu, setHoverPreview, setSidebar, useBoard } from '../store'
+import { askText, confirmDialog, openMenu, setSidebar, useBoard } from '../store'
 import type { BoardMeta } from '../types'
 import { normalize, timeAgo } from '../utils'
-import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload, IconUsers } from './Icons'
+import { IconCheck, IconClose, IconCopy, IconDownload, IconPlus, IconSearch, IconSidebar, IconTrash, IconUpload, IconUsers, IconGear } from './Icons'
 import { AccountSection } from './CloudUI'
 import { Chip, InlineInput, cls } from './common'
 
@@ -40,7 +40,6 @@ export function Sidebar() {
   const labels = useBoard((s) => s.labels)
   const tagFilter = useBoard((s) => s.tagFilter)
   const me = useBoard((s) => s.account?.id)
-  const hoverPreview = useBoard((s) => s.hoverPreview)
   const [query, setQuery] = useState('')
   const [renaming, setRenaming] = useState<string | null>(null)
   const [selecting, setSelecting] = useState(false)
@@ -110,10 +109,33 @@ export function Sidebar() {
     ])
   }
 
+  // Sur téléphone : glisser vers la gauche pour replier le menu
+  const onSwipeStart = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'touch') return
+    const x0 = e.clientX
+    const y0 = e.clientY
+    const move = (ev: PointerEvent) => {
+      if (ev.clientX - x0 < -60 && Math.abs(ev.clientY - y0) < 50) {
+        setSidebar(false)
+        stopSwipe()
+      }
+    }
+    const stopSwipe = () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', stopSwipe)
+      window.removeEventListener('pointercancel', stopSwipe)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', stopSwipe)
+    window.addEventListener('pointercancel', stopSwipe)
+  }
+
   return (
-    <aside className="sidebar ui-layer" aria-label="Tableaux">
+    <>
+    <div className="sb-backdrop ui-layer" onClick={() => setSidebar(false)} aria-hidden />
+    <aside className="sidebar ui-layer" aria-label="Tableaux" onPointerDown={onSwipeStart}>
       <div className="sb-head">
-        <button className="icon-btn" onClick={() => setSidebar(false)} title="Masquer (⌘ B)">
+        <button className="icon-btn only-desktop" onClick={() => setSidebar(false)} title="Masquer (⌘ B)">
           <IconSidebar />
         </button>
         <span className="sb-title">Tableaux</span>
@@ -136,6 +158,9 @@ export function Sidebar() {
           }
         >
           <IconPlus />
+        </button>
+        <button className="icon-btn only-mobile sb-close" onClick={() => setSidebar(false)} aria-label="Replier le menu">
+          <IconClose />
         </button>
       </div>
 
@@ -224,10 +249,7 @@ export function Sidebar() {
           ))}
         </div>
         <div className="sb-hint">Cliquez une étiquette pour la mettre en évidence sur le tableau.</div>
-        <label className="sb-option">
-          <input type="checkbox" checked={hoverPreview} onChange={(e) => setHoverPreview(e.target.checked)} />
-          Afficher le contenu d’un dossier au survol
-        </label>
+
       </div>
 
       <AccountSection />
@@ -237,6 +259,11 @@ export function Sidebar() {
           <IconSearch width={14} height={14} />
           Rechercher partout
           <kbd>⌘K</kbd>
+        </button>
+        <button className="sb-foot-btn" onClick={() => useBoard.setState({ settingsOpen: true })}>
+          <IconGear width={14} height={14} />
+          Réglages
+          <kbd>⌘,</kbd>
         </button>
         <button className="sb-foot-btn" onClick={() => exportBoards([boardId])}>
           <IconDownload width={14} height={14} />
@@ -248,5 +275,6 @@ export function Sidebar() {
         </button>
       </div>
     </aside>
+    </>
   )
 }

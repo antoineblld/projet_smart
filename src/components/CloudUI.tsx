@@ -42,7 +42,7 @@ export function AccountSection() {
     <div className="account">
       <Avatar name={account.name} color={account.color} size={30} />
       <span className="account-text">
-        <span className="account-name">{account.email}</span>
+        <span className="account-name">{account.name}</span>
         <span className={cls('account-sync', sync)}>
           <i />
           {SYNC_TEXT[sync]}
@@ -52,7 +52,16 @@ export function AccountSection() {
         className="sb-text-btn"
         onClick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-          openMenu(r.left, r.top - 6, [{ heading: account.email }, { label: 'Se déconnecter', action: () => signOut() }], true)
+          openMenu(
+            r.left,
+            r.top - 6,
+            [
+              { heading: account.email },
+              { label: 'Réglages du compte…', action: () => useBoard.setState({ settingsOpen: true }) },
+              { label: 'Se déconnecter', action: () => signOut() },
+            ],
+            true,
+          )
         }}
       >
         Compte
@@ -66,6 +75,7 @@ export function AccountSection() {
 export function AuthDialog() {
   const mode = useBoard((s) => s.authOpen)
   const message = useBoard((s) => s.authMessage)
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -78,7 +88,7 @@ export function AuthDialog() {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const err = await signIn(email.trim(), password, mode)
+    const err = await signIn(email.trim(), password, mode, name)
     setBusy(false)
     if (err) setError(err)
   }
@@ -94,9 +104,32 @@ export function AuthDialog() {
           </button>
         </div>
         <p className="dialog-msg">{message ?? 'Vos tableaux sont enregistrés en ligne : vous les retrouvez sur tous vos appareils et pouvez les partager.'}</p>
+        {signup && (
+          <label className="card-field">
+            <span className="card-label">Votre nom</span>
+            <input
+              className="field"
+              autoComplete="name"
+              required
+              autoFocus
+              maxLength={40}
+              value={name}
+              placeholder="Prénom ou pseudo (visible par les autres)"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+        )}
         <label className="card-field">
           <span className="card-label">E-mail</span>
-          <input className="field" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input
+            className="field"
+            type="email"
+            autoComplete="email"
+            required
+            autoFocus={!signup}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </label>
         <label className="card-field">
           <span className="card-label">Mot de passe</span>

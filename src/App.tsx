@@ -6,6 +6,7 @@ import { CardEditor, CommentsDialog, Dialog, EventEditor, LabelManager, TagPicke
 import { SvgDefs } from './components/Icons'
 import { PreviewModal } from './components/PreviewModal'
 import { SearchPalette } from './components/SearchPalette'
+import { SettingsDialog } from './components/Settings'
 import { Sidebar } from './components/Sidebar'
 import { filesToItems, importItems } from './importer'
 import { openItem, startEditing } from './interactions'
@@ -25,7 +26,7 @@ import { isTypingTarget, normalizeUrl } from './utils'
 
 function modalOpen() {
   const s = useBoard.getState()
-  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor)
+  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor || s.settingsOpen)
 }
 
 function useShortcuts() {
@@ -36,6 +37,11 @@ function useShortcuts() {
       const key = e.key.toLowerCase()
 
       // Toujours disponibles
+      if (mod && e.key === ',') {
+        e.preventDefault()
+        useBoard.setState({ settingsOpen: !s.settingsOpen })
+        return
+      }
       if (mod && key === 'k') {
         e.preventDefault()
         useBoard.setState({ searchOpen: !s.searchOpen })
@@ -139,6 +145,7 @@ export default function App() {
       <CardEditor />
       <EventEditor />
       <CommentsDialog />
+      <SettingsDialog />
       <ShareDialog />
       <AuthDialog />
       <TagPicker />

@@ -6,12 +6,18 @@
   --frame-text: #6e6e73;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme='dark'] {
     --border-strong: rgba(255, 255, 255, 0.18);
     --col-bg: #202023;
     --frame-text: #a1a1a6;
   }
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --col-bg: #202023;
+      --frame-text: #a1a1a6;
+    }
 }
 
 .menu {
@@ -150,27 +156,56 @@
   --note-border: #d6c6f7;
 }
 
-@media (prefers-color-scheme: dark) {
-  .note-yellow {
+:root[data-theme='dark'] .note-yellow {
     --note-bg: #3b3520;
     --note-border: #5a4f2a;
   }
-  .note-green {
+
+:root[data-theme='dark'] .note-green {
     --note-bg: #1f3428;
     --note-border: #2f4d3a;
   }
-  .note-blue {
+
+:root[data-theme='dark'] .note-blue {
     --note-bg: #1e2c40;
     --note-border: #2d4260;
   }
-  .note-pink {
+
+:root[data-theme='dark'] .note-pink {
     --note-bg: #3a2330;
     --note-border: #573446;
   }
-  .note-purple {
+
+:root[data-theme='dark'] .note-purple {
     --note-bg: #2d2540;
     --note-border: #43385f;
   }
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] .note-yellow {
+      --note-bg: #3b3520;
+      --note-border: #5a4f2a;
+    }
+  
+  :root[data-theme='auto'] .note-green {
+      --note-bg: #1f3428;
+      --note-border: #2f4d3a;
+    }
+  
+  :root[data-theme='auto'] .note-blue {
+      --note-bg: #1e2c40;
+      --note-border: #2d4260;
+    }
+  
+  :root[data-theme='auto'] .note-pink {
+      --note-bg: #3a2330;
+      --note-border: #573446;
+    }
+  
+  :root[data-theme='auto'] .note-purple {
+      --note-bg: #2d2540;
+      --note-border: #43385f;
+    }
 }
 
 .note-tags {
@@ -2314,5 +2349,270 @@
     z-index: 35;
     background: var(--surface-solid);
     box-shadow: var(--shadow-lg);
+  }
+}
+
+/* ---------- Réglages ---------- */
+
+.set-section {
+  padding: 14px 0 4px;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+
+.set-section h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+
+.segmented button {
+  flex: 1;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.segmented button.on {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}
+
+.set-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.set-check input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.set-check small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.set-mail {
+  margin: 10px 0 6px;
+}
+
+/* ---------- Menu latéral repliable sur téléphone ---------- */
+
+.only-mobile,
+.sb-backdrop {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .only-desktop {
+    display: none;
+  }
+  .only-mobile {
+    display: grid;
+  }
+  .sidebar {
+    width: min(320px, 86vw);
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 0 16px 16px 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: drawer-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .sb-head {
+    padding-left: 14px;
+  }
+  .sb-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 34;
+    background: rgba(0, 0, 0, 0.35);
+    animation: fade 0.2s ease-out;
+  }
+  .sb-close {
+    width: 34px;
+    height: 34px;
+  }
+  .sb-row {
+    padding: 9px 10px;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* Bulle « Commenter » au survol d'un élément */
+.comment-hint {
+  position: absolute;
+  z-index: 3;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 12px 12px 12px 3px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px) scale(0.85);
+  transform-origin: bottom left;
+  transition: opacity 0.14s, transform 0.14s;
+}
+
+.comment-hint svg {
+  color: var(--accent);
+}
+
+.node:hover > .comment-hint,
+.node.selected > .comment-hint {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition-delay: 0.15s;
+}
+
+.node.dragging > .comment-hint,
+.node.link-source > .comment-hint {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.comment-hint:hover {
+  border-color: var(--accent);
+}
+
+/* ---------- Éléments joints aux tâches ---------- */
+
+.kcard.task-drop,
+.check-item.task-drop {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.check-item.flash {
+  animation: flash 1.6s ease-out;
+}
+
+.check-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.task-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.check-main .task-refs {
+  margin-top: 0;
+}
+
+.task-ref {
+  max-width: 100%;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-solid);
+  font-size: 11.5px;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.task-ref:hover {
+  border-color: var(--accent);
+}
+
+.task-ref-icon {
+  display: grid;
+  place-items: center;
+  transform: scale(0.8);
+}
+
+.task-ref-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+
+.task-ref-del {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.task-ref:hover .task-ref-del {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .task-ref-del {
+    opacity: 1;
+  }
+}
+
+/* Pas de raccourcis clavier affichés sur les écrans tactiles */
+@media (hover: none) {
+  .sb-foot-btn kbd,
+  .search-btn kbd,
+  .menu-item kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .segmented button {
+    font-size: 12.5px;
+    padding: 0 4px;
   }
 }

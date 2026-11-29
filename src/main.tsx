@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { loadApp } from './boards'
 import { initCloud, startSync } from './cloud'
-import { useBoard } from './store'
+import { applyTheme, useBoard } from './store'
 import './styles.css'
 import './extra.css'
 
@@ -19,6 +19,8 @@ if (import.meta.env.PROD && location.hostname === 'localhost') {
 
 // Safari (iPhone/iPad) : le pincement zoome le tableau, pas toute la page
 document.addEventListener('gesturestart', (e) => e.preventDefault())
+
+applyTheme(useBoard.getState().theme)
 
 async function start() {
   // Compte connecté ? (sinon tout reste sur cet appareil)

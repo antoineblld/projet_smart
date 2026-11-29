@@ -44,7 +44,8 @@ const IMPORT_KEY = 'tableau:import'
 function toAccount(u: User): Account {
   const email = u.email ?? ''
   const base = email.split('@')[0] || 'Moi'
-  return { id: u.id, email, name: base.charAt(0).toUpperCase() + base.slice(1), color: colorFor(u.id) }
+  const chosen = (u.user_metadata as { name?: string } | undefined)?.name?.trim()
+  return { id: u.id, email, name: chosen || base.charAt(0).toUpperCase() + base.slice(1), color: colorFor(u.id) }
 }
 
 function frenchError(msg: string) {
@@ -82,10 +83,13 @@ export async function initCloud() {
   await bootstrapIndex().catch((e) => console.error(e))
 }
 
-export async function signIn(email: string, password: string, mode: 'login' | 'signup'): Promise<string | null> {
+export async function signIn(email: string, password: string, mode: 'login' | 'signup', name = ''): Promise<string | null> {
   const c = client()
   if (!c) return 'La version en ligne n’est pas configurée.'
-  const res = mode === 'login' ? await c.auth.signInWithPassword({ email, password }) : await c.auth.signUp({ email, password })
+  const res =
+    mode === 'login'
+      ? await c.auth.signInWithPassword({ email, password })
+      : await c.auth.signUp({ email, password, options: { data: { name: name.trim() } } })
   if (res.error) return frenchError(res.error.message)
   if (!res.data.session) return 'Compte créé : confirmez votre adresse avec le lien reçu par e-mail, puis connectez-vous.'
   await afterLogin()
@@ -737,4 +741,17 @@ export async function startSync() {
     console.error(e)
     set({ sync: navigator.onLine ? 'error' : 'offline' })
   }
+}
+
+/** Change le nom affiché (aux autres, sur les commentaires, les curseurs…). */
+export async function updateName(name: string): Promise<string | null> {
+  const c = client()
+  const acc = get().account
+  const clean = name.trim().slice(0, 40)
+  if (!c || !acc || !clean) return null
+  const { error } = await c.auth.updateUser({ data: { name: clean } })
+  if (error) return frenchError(error.message)
+  set({ account: { ...acc, name: clean } })
+  channel?.track({ id: acc.id, name: clean, color: acc.color }).catch(() => {})
+  return null
 }

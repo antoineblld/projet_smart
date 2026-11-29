@@ -62,6 +62,8 @@ export interface KanbanCard {
   labels: string[]
   due?: string
   done?: boolean
+  /** éléments du tableau joints à la tâche (dossiers, fichiers…) */
+  refs?: string[]
 }
 
 export interface KanbanColumn {
@@ -79,6 +81,7 @@ export interface ChecklistItem {
   id: string
   text: string
   done: boolean
+  refs?: string[]
 }
 
 export interface ChecklistNode extends BaseNode {

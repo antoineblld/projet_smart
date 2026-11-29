@@ -5,6 +5,7 @@ import { openMenu, showToast, useBoard } from '../store'
 import type { KanbanCard, KanbanColumn, KanbanNode } from '../types'
 import { dueState, formatDue } from '../utils'
 import { IconCalendar, IconKanban, IconLines, IconMore, IconPlus } from './Icons'
+import { TaskRefs } from './TaskRefs'
 import { InlineInput, RenameInput, cls, stop, useFilterTag, useLabels, useMeasure } from './common'
 
 function AddCardBox({ onAdd, onClose }: { onAdd: (t: string) => void; onClose: () => void }) {
@@ -60,10 +61,12 @@ const KCard = memo(function KCard({
 }) {
   const labels = useLabels(card.labels)
   const flash = useBoard((s) => s.flashId === card.id)
+  const taskDrop = useBoard((s) => s.taskDrop?.taskId === card.id)
   return (
     <div
-      className={cls('kcard', { dragging, dimmed, done: !!card.done, flash })}
+      className={cls('kcard', { dragging, dimmed, done: !!card.done, flash, 'task-drop': taskDrop })}
       data-kcard={card.id}
+      data-task={`${kanbanId}:${card.id}`}
       onPointerDown={(e) => onCardPointerDown(e, kanbanId, card.id)}
       onDoubleClick={stop}
       onContextMenu={(e) => {
@@ -87,6 +90,7 @@ const KCard = memo(function KCard({
         </div>
       )}
       <div className="kcard-title">{card.title}</div>
+      <TaskRefs widgetId={kanbanId} taskId={card.id} refs={card.refs} />
       {(card.due || card.notes) && (
         <div className="kcard-meta">
           {card.due && (
