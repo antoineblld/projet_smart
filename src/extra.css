@@ -3297,3 +3297,10 @@ body {
     animation: none;
   }
 }
+
+/* La boîte d'animation sous un dossier doit prendre la largeur du panneau,
+   pas celle de l'icône (sinon le panneau est coupé à droite) */
+.panel-collapse {
+  width: max-content;
+  max-width: none;
+}
