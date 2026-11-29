@@ -2616,3 +2616,16 @@
     padding: 0 4px;
   }
 }
+
+.only-touch {
+  display: none;
+}
+
+@media (hover: none) {
+  .only-touch {
+    display: block;
+  }
+  .only-pointer {
+    display: none;
+  }
+}

@@ -280,7 +280,8 @@ export function Canvas() {
           <div className="empty-hint">
             <div className="empty-title">Ce tableau est vide</div>
             <div>Glissez des fichiers ou des dossiers ici, ou utilisez la barre ci-dessous.</div>
-            <div className="empty-sub">Clic droit pour ajouter un Kanban, une liste, une zone…</div>
+            <div className="empty-sub only-pointer">Clic droit pour ajouter un Kanban, une liste, une zone…</div>
+            <div className="empty-sub only-touch">Appui long sur le fond pour ajouter un Kanban, une liste, une zone…</div>
           </div>
         )}
       </div>
