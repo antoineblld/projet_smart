@@ -7,6 +7,7 @@ import { ICON_H, ICON_W, bodySize, countChildren, formatCount, isImageNode } fro
 import { FolderPanel } from './FolderPanel'
 import { BoardTile, FileDoc, IconChevron, IconComment, MacFolder } from './Icons'
 import { docKind } from '../docs'
+import { PageBody } from './PageCard'
 import { CalendarBody } from './Calendar'
 import { DocCard } from './DocView'
 import { KanbanBody } from './Kanban'
@@ -61,7 +62,7 @@ function edgeStyle(d: ResizeDir, w: number, h: number): React.CSSProperties {
   }
 }
 
-const WIDGETS = new Set(['note', 'kanban', 'checklist', 'frame', 'text', 'bookmark', 'calendar'])
+const WIDGETS = new Set(['note', 'kanban', 'checklist', 'frame', 'text', 'bookmark', 'calendar', 'page'])
 const isWidget = (n: BoardNode) => WIDGETS.has(n.kind) || (n.kind === 'file' && !!n.embed)
 
 export const NodeView = memo(function NodeView({ id }: { id: string }) {
@@ -185,6 +186,9 @@ export const NodeView = memo(function NodeView({ id }: { id: string }) {
       break
     case 'calendar':
       content = <CalendarBody node={node} editing={editing} />
+      break
+    case 'page':
+      content = <PageBody node={node} />
       break
   }
 

@@ -15,10 +15,14 @@ const sameOriginUrls = (html) =>
 async function cachePage(response) {
   const cache = await caches.open(CACHE)
   const html = await response.clone().text()
+  const before = await cache.match(SCOPE)
+  const newVersion = !before || (await before.text()) !== html
   await cache.put(SCOPE, response)
   const wanted = sameOriginUrls(html)
   await Promise.all(wanted.map((u) => cache.match(u).then((hit) => hit || cache.add(u).catch(() => {}))))
-  // retire les fichiers des anciennes versions
+  // Nouvelle version de l'app : on retire les fichiers de l'ancienne. Sinon on garde aussi les modules
+  // chargés à la demande (éditeur des documents, lecteur PDF…), pour qu'ils marchent hors connexion.
+  if (!newVersion) return
   for (const req of await cache.keys()) {
     if (req.url.includes('/assets/') && !wanted.includes(req.url)) await cache.delete(req)
   }

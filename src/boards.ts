@@ -255,6 +255,7 @@ async function doSwitchBoard(id: string, opts: { trail?: string[] }) {
     editingLinkId: null,
     previewId: null,
     cardEditor: null,
+    pageOpen: null,
     tagFilter: null,
     sizes: {},
     menu: null,

@@ -8,6 +8,7 @@ import {
   createFolder,
   createKanban,
   createNote,
+  createPage,
   freeSpot,
   hideToast,
   openMenu,
@@ -17,7 +18,7 @@ import {
   useBoard,
   viewportCenterWorld,
 } from '../store'
-import { CHECKLIST_W, ICON_H, ICON_W, NOTE_W, bodyRect, displayName, zoomAround } from '../utils'
+import { CHECKLIST_W, ICON_H, ICON_W, NOTE_W, PAGE_W, bodyRect, displayName, zoomAround } from '../utils'
 import {
   IconSelect,
   IconCalendar,
@@ -28,6 +29,7 @@ import {
   IconKanban,
   IconMinus,
   IconNote,
+  IconPage,
   IconPlus,
   IconSearch,
   IconSidebar,
@@ -134,6 +136,10 @@ export function Toolbar() {
         <IconNote />
         <span>Note</span>
       </button>
+      <button className="tool" onClick={() => createPage(at(PAGE_W, 190))} title="Nouveau document (façon Notion)">
+        <IconPage />
+        <span>Document</span>
+      </button>
       <button className="tool" onClick={() => createKanban(at(780, 260))} title="Nouveau Kanban">
         <IconKanban />
         <span>Kanban</span>
@@ -152,7 +158,7 @@ export function Toolbar() {
         onClick={(e) => {
           const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
           const c = center()
-          openMenu(r.left, r.top - 8, [{ heading: 'Ajouter' }, ...addItems(c, true).slice(5)], true)
+          openMenu(r.left, r.top - 8, [{ heading: 'Ajouter' }, ...addItems(c, true).slice(6)], true)
         }}
       >
         <IconPlus />

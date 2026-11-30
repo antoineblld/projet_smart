@@ -12,6 +12,7 @@ import type {
   Label,
   Link,
   NoteNode,
+  PageNode,
   Size,
   TextNode,
   Viewport,
@@ -156,6 +157,8 @@ interface State {
   boardDrag: { id: string; x: number; y: number; over?: string | null; hint?: string; src?: string } | null
   /** fenêtre « Ranger dans… » */
   nestPicker: { moves: NestMove[] } | null
+  /** document ouvert dans l'éditeur (`focusTitle` : curseur dans le titre) */
+  pageOpen: { id: string; focusTitle?: boolean } | null
   /** tableaux qui viennent d'être rangés : le menu les montre (déplie, fait défiler, éclaire) */
   revealBoards: { ids: string[]; parent: string | null; seq: number } | null
 }
@@ -262,6 +265,7 @@ export const useBoard = create<State>(() => ({
   boardPicker: null,
   boardDrag: null,
   nestPicker: null,
+  pageOpen: null,
   revealBoards: null,
 }))
 
@@ -454,6 +458,14 @@ export function createCalendar(at: { x: number; y: number }) {
 }
 
 /** Pose un raccourci vers un autre tableau. */
+/** Nouveau document, ouvert tout de suite dans l'éditeur (curseur dans le titre) */
+export function createPage(at: { x: number; y: number }, parentId: string | null = null) {
+  const node: PageNode = { ...baseNode(at, parentId), kind: 'page', name: '', doc: { type: 'doc', content: [{ type: 'paragraph' }] } }
+  const id = insertNode(node)
+  set({ pageOpen: { id, focusTitle: true } })
+  return id
+}
+
 /** Tuile « Tableau » (raccourci qui ouvre un autre tableau), pas encore posée */
 export function boardLinkNode(at: { x: number; y: number }, boardId: string, title: string, parentId: string | null = null): BoardLinkNode {
   return { ...baseNode(at, parentId), kind: 'boardlink', name: title, boardId }

@@ -3,6 +3,7 @@ import { getBlobUrl } from './blobs'
 import { nestBoards, openLinkedBoard, renameBoard } from './boards'
 import { docKind } from './docs'
 import { filesToItems, importItems } from './importer'
+import { downloadPage, openPage } from './pages'
 import { addColumn, attachToTask, clearDone, moveCard, moveEvent, openCard, updateCard } from './kanban'
 import {
   askText,
@@ -18,6 +19,7 @@ import {
   createKanban,
   createLink,
   createNote,
+  createPage,
   createText,
   deleteLink,
   deleteNodes,
@@ -47,6 +49,7 @@ import {
   ICON_H,
   ICON_W,
   NOTE_W,
+  PAGE_W,
   bodyRect,
   bodySize,
   isImageNode,
@@ -273,7 +276,9 @@ export function onNodePointerDown(e: React.PointerEvent, id: string) {
       if (!started) {
         if (!additive && wasSelected && next.length > 1) select([id])
         const n = get().data.nodes[id]
-        if (n?.kind === 'boardlink' && !additive && !e.ctrlKey && ev.type === 'pointerup') openLinkedBoard(n.boardId)
+        const open = !additive && !e.ctrlKey && ev.type === 'pointerup'
+        if (n?.kind === 'boardlink' && open) openLinkedBoard(n.boardId)
+        else if (n?.kind === 'page' && open) openPage(id)
         return
       }
       const task = get().taskDrop
@@ -349,7 +354,9 @@ export function onRowPointerDown(e: React.PointerEvent, id: string) {
       if (!started) {
         if (!additive && wasSelected && next.length > 1) select([id])
         const n = get().data.nodes[id]
-        if (n?.kind === 'boardlink' && !additive && !e.ctrlKey && ev.type === 'pointerup' && !lp.fired()) openLinkedBoard(n.boardId)
+        const open = !additive && !e.ctrlKey && ev.type === 'pointerup' && !lp.fired()
+        if (n?.kind === 'boardlink' && open) openLinkedBoard(n.boardId)
+        else if (n?.kind === 'page' && open) openPage(id)
         return
       }
       const task = get().taskDrop
@@ -560,6 +567,7 @@ export function openItem(id: string) {
   if (!n) return
   if (n.kind === 'folder') toggleExpanded(id)
   else if (n.kind === 'boardlink') openLinkedBoard(n.boardId)
+  else if (n.kind === 'page') openPage(id)
   else if (n.kind === 'bookmark') openUrl(n.url)
   else if (n.kind === 'file' || n.kind === 'note') set({ previewId: id })
   else if (n.kind !== 'kanban') set({ editingId: id })
@@ -571,6 +579,7 @@ export function startEditing(id: string) {
   if (!n) return
   if (n.kind === 'note' && n.parentId) set({ previewId: id })
   else if (n.kind === 'boardlink') renameLinkedBoard(n.boardId)
+  else if (n.kind === 'page') openPage(id, true)
   else set({ editingId: id })
 }
 
@@ -585,6 +594,7 @@ function renameLinkedBoard(boardId: string) {
 export async function downloadNode(n: BoardNode) {
   let url: string | null = null
   let name = n.name
+  if (n.kind === 'page') return downloadPage(n)
   if (n.kind === 'file') url = await getBlobUrl(n.blobId)
   else if (n.kind === 'note') {
     url = URL.createObjectURL(new Blob([n.text], { type: 'text/plain' }))
@@ -662,7 +672,7 @@ const FRAME_SWATCHES = [
   { id: 'purple', title: 'Violet', color: '#CDB6F4' },
 ]
 
-const TAGGABLE = new Set(['folder', 'file', 'note', 'bookmark', 'checklist'])
+const TAGGABLE = new Set(['folder', 'file', 'note', 'bookmark', 'checklist', 'page'])
 
 export function showNodeMenu(e: React.MouseEvent, id: string) {
   e.preventDefault()
@@ -702,6 +712,11 @@ export function showNodeMenu(e: React.MouseEvent, id: string) {
         items.push({ label: 'Ouvrir le lien', shortcut: 'Espace', action: () => openUrl(n.url) })
         items.push({ label: 'Copier l’adresse', action: () => navigator.clipboard?.writeText(n.url) })
         items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        break
+      case 'page':
+        items.push({ label: 'Ouvrir le document', shortcut: 'Espace', action: () => openPage(id) })
+        items.push({ label: 'Renommer', shortcut: '↩', action: () => startEditing(id) })
+        items.push({ label: 'Télécharger (Markdown)', action: () => downloadPage(n) })
         break
       case 'boardlink':
         items.push({ label: 'Ouvrir le tableau', shortcut: 'Espace', action: () => openLinkedBoard(n.boardId) })
@@ -768,6 +783,7 @@ export function addItems(at: { x: number; y: number }, smart = false): MenuItem[
   return [
     { label: 'Dossier', action: () => createFolder(place(ICON_W, ICON_H + 36)) },
     { label: 'Note', action: () => createNote(place(NOTE_W, 100)) },
+    { label: 'Document', action: () => createPage(place(PAGE_W, 190)) },
     { label: 'Kanban', action: () => createKanban(place(780, 260)) },
     { label: 'Liste de tâches', action: () => createChecklist(place(CHECKLIST_W, 150)) },
     { label: 'Calendrier', action: () => createCalendar(place(840, 660)) },

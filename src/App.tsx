@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Canvas } from './components/Canvas'
 import { ContextMenu, DragGhost, TitleBar, Toast, Toolbar, TopRight, ZoomControls, fitToContent, zoomBy } from './components/Chrome'
 import { BoardPicker, NestPicker } from './components/BoardPicker'
+import { PageEditorHost } from './components/PageHost'
 import { AuthDialog, ShareDialog } from './components/CloudUI'
 import { CardEditor, CommentsDialog, Dialog, EventEditor, LabelManager, TagPicker } from './components/Dialogs'
 import { SvgDefs } from './components/Icons'
@@ -29,7 +30,7 @@ import { isTypingTarget, normalizeUrl } from './utils'
 
 function modalOpen() {
   const s = useBoard.getState()
-  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor || s.settingsOpen || s.boardPicker || s.nestPicker)
+  return !!(s.previewId || s.dialog || s.searchOpen || s.cardEditor || s.tagPicker || s.labelManager || s.authOpen || s.shareOpen || s.eventEditor || s.commentsFor || s.settingsOpen || s.boardPicker || s.nestPicker || s.pageOpen)
 }
 
 function useShortcuts() {
@@ -164,6 +165,7 @@ export default function App() {
       <SearchPalette />
       <BoardPicker />
       <NestPicker />
+      <PageEditorHost />
       <Dialog />
       <ContextMenu />
     </>

@@ -11,6 +11,7 @@ export const ICON_H = 80
 export const NOTE_W = 220
 export const CHECKLIST_W = 250
 export const BOOKMARK_W = 260
+export const PAGE_W = 280
 
 const AUTO_DEFAULT: Partial<Record<NodeKind, Size>> = {
   note: { w: NOTE_W, h: 96 },
@@ -19,6 +20,7 @@ const AUTO_DEFAULT: Partial<Record<NodeKind, Size>> = {
   text: { w: 220, h: 44 },
   bookmark: { w: BOOKMARK_W, h: 62 },
   calendar: { w: 840, h: 660 },
+  page: { w: PAGE_W, h: 190 },
 }
 
 /** Taille du « corps » d'un élément ; certaines sont mesurées dans le DOM (`sizes`). */
@@ -51,6 +53,7 @@ export function isResizable(n: BoardNode) {
     n.kind === 'text' ||
     n.kind === 'kanban' ||
     n.kind === 'calendar' ||
+    n.kind === 'page' ||
     (n.kind === 'file' && !!n.embed) ||
     isImageNode(n)
   )
@@ -80,6 +83,8 @@ export function resized(n: BoardNode, w: number, h: number, start: Size, free: b
       return { ...n, w: clamp(r(w), 80, 1400) }
     case 'calendar':
       return { ...n, w: clamp(r(w), 560, 2000) }
+    case 'page':
+      return { ...n, w: clamp(r(w), 200, 900) }
     case 'kanban': {
       // largeur totale = marges + colonnes + espaces + bouton « Colonne »
       const cols = Math.max(1, n.columns.length)
@@ -106,6 +111,7 @@ export function resetSize(n: BoardNode): BoardNode {
     case 'bookmark':
     case 'text':
     case 'calendar':
+    case 'page':
       return { ...n, w: undefined }
     default:
       return n
@@ -165,7 +171,7 @@ export function screenToWorld(vp: Viewport, sx: number, sy: number) {
 // ---------- Arborescence ----------
 
 /** Éléments qu'on peut ranger dans un dossier. */
-export const BOXABLE = new Set<NodeKind>(['folder', 'file', 'note', 'bookmark', 'boardlink'])
+export const BOXABLE = new Set<NodeKind>(['folder', 'file', 'note', 'bookmark', 'boardlink', 'page'])
 
 const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
 
@@ -298,6 +304,8 @@ export function displayName(n: BoardNode) {
       return n.name || 'Zone'
     case 'calendar':
       return n.name || 'Planning'
+    case 'page':
+      return n.name || 'Sans titre'
     default:
       return n.name
   }
@@ -314,6 +322,7 @@ export const KIND_LABEL: Record<NodeKind, string> = {
   text: 'Texte',
   calendar: 'Calendrier',
   boardlink: 'Tableau',
+  page: 'Document',
 }
 
 /** Minuscules sans accents, pour la recherche. */

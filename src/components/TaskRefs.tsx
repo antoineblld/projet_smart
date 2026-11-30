@@ -1,3 +1,4 @@
+import { openPage } from '../pages'
 import { openUrl } from '../interactions'
 import { detachFromTask } from '../kanban'
 import { useBoard } from '../store'
@@ -23,6 +24,7 @@ export function TaskRefs({ widgetId, taskId, refs }: { widgetId: string; taskId:
           onClick={(e) => {
             e.stopPropagation()
             if (n.kind === 'file' || n.kind === 'note') useBoard.setState({ previewId: n.id })
+            else if (n.kind === 'page') openPage(n.id)
             else if (n.kind === 'bookmark') openUrl(n.url)
             else focusNode(n.id)
           }}

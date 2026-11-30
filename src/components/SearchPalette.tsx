@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadBoardRecord, switchBoard } from '../boards'
+import { openPage, pageText } from '../pages'
 import { flash, useBoard } from '../store'
 import type { BoardNode } from '../types'
 import { KIND_LABEL, ancestorsOf, bodyRect, clamp, displayName, normalize, rootAncestor } from '../utils'
@@ -40,6 +41,7 @@ async function buildIndex(): Promise<Entry[]> {
       if (n.kind === 'bookmark') extra = n.url
       if (n.kind === 'checklist') extra = n.items.map((i) => i.text).join(' ')
       if (n.kind === 'calendar') extra = n.events.map((e) => e.title).join(' ')
+      if (n.kind === 'page') extra = pageText(n.doc)
       const title = n.kind === 'boardlink' ? (titles.get(n.boardId) ?? displayName(n)) : displayName(n)
       out.push({ key: n.id, boardId: b.id, boardIcon: b.icon, nodeId: n.id, title, sub, hay: normalize(`${title} ${extra}`), node: n, type: 'node' })
       if (n.kind === 'kanban')
@@ -137,7 +139,12 @@ export function SearchPalette() {
     if (!e) return
     close()
     if (e.boardId !== useBoard.getState().boardId) await switchBoard(e.boardId)
-    if (e.nodeId) requestAnimationFrame(() => focusNode(e.nodeId!, e.cardId))
+    if (e.nodeId)
+      requestAnimationFrame(() => {
+        focusNode(e.nodeId!, e.cardId)
+        // un document trouvé s'ouvre directement
+        if (e.node?.kind === 'page') openPage(e.nodeId!)
+      })
   }
 
   return (

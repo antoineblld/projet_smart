@@ -308,6 +308,15 @@ export function MiniBoard({ icon }: { icon?: string }) {
   )
 }
 
+/** Document (page façon Notion) */
+export const IconPage = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M4.25 2h5.1l3.15 3.15v8.1c0 .7-.55 1.25-1.25 1.25h-7c-.7 0-1.25-.55-1.25-1.25V3.25C3 2.55 3.55 2 4.25 2z" />
+    <path d="M9.25 2v2.6c0 .5.4.9.9.9h2.35" />
+    <path d="M5.5 8.4h5M5.5 10.9h3.4" />
+  </svg>
+)
+
 /** « Ranger dans… » : une flèche qui entre dans un tableau */
 export const IconMoveInto = (p: P) => (
   <svg {...base(p)}>

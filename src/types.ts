@@ -1,4 +1,4 @@
-export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text' | 'calendar' | 'boardlink'
+export type NodeKind = 'folder' | 'file' | 'note' | 'bookmark' | 'kanban' | 'checklist' | 'frame' | 'text' | 'calendar' | 'boardlink' | 'page'
 
 interface BaseNode {
   id: string
@@ -142,7 +142,27 @@ export interface BoardLinkNode extends BaseNode {
   boardId: string
 }
 
-export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode | CalendarNode | BoardLinkNode
+/** Morceau du contenu d'un document (format de l'éditeur : titres, listes, cases à cocher…) */
+export interface PageBlock {
+  type: string
+  attrs?: Record<string, unknown>
+  content?: PageBlock[]
+  text?: string
+  marks?: { type: string; attrs?: Record<string, unknown> }[]
+}
+
+/** Document façon Notion : un titre (`name`), une icône et des blocs de texte */
+export interface PageNode extends BaseNode {
+  kind: 'page'
+  doc: PageBlock
+  icon?: string
+  /** largeur de la carte sur le tableau */
+  w?: number
+  /** dernière modification du contenu */
+  editedAt?: number
+}
+
+export type BoardNode = FolderNode | FileNode | NoteNode | BookmarkNode | KanbanNode | ChecklistNode | FrameNode | TextNode | CalendarNode | BoardLinkNode | PageNode
 
 export interface Link {
   id: string

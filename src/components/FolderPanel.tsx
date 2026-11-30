@@ -63,6 +63,7 @@ export function RowIcon({ node }: { node: BoardNode }) {
   if (node.kind === 'note') return <MiniNote />
   if (node.kind === 'bookmark') return <IconGlobe width={15} height={15} className="row-globe" />
   if (node.kind === 'boardlink') return <BoardRowIcon boardId={node.boardId} />
+  if (node.kind === 'page') return <span className="row-page-icon">{node.icon ?? '📄'}</span>
   if (isImageNode(node)) return <Thumb blobId={node.blobId} w={18} h={18} className="row-thumb" />
   if (node.kind === 'file') return <MiniDoc name={node.name} />
   return <MiniNote />
